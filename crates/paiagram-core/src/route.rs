@@ -4,7 +4,7 @@
 use std::iter;
 
 use ecow::EcoVec;
-use itertools::{Either, Itertools};
+use itertools::Itertools;
 use pathfinding::prelude::dijkstra;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -149,15 +149,16 @@ impl RouteIntervals {
         world: &'a World,
     ) -> impl Iterator<Item = impl Iterator<Item = (NodeKey, Option<f32>)> + 'a> + 'a {
         let records = &self.0;
-        let intermediate_iter = records.array_windows().map(|[curr, next]| {
+        // `array_windows` only walks pairs of stations, so the last station is never the `curr`
+        // station of a segment and would otherwise be missing from the lookup. Append it to the
+        // final segment with a progress of 1.
+        let last_window = records.len().checked_sub(2);
+        records.array_windows().enumerate().map(move |(idx, [curr, next])| {
             let next_stn_nodes = next.station_record.nodes(&world.stations);
-            Either::Left(curr.progresses(world, next_stn_nodes))
-        });
-        let last_iter = records
-            .last()
-            .into_iter()
-            .map(|last| Either::Right(last.nodes.iter().map(|&node| (node, Some(0.0)))));
-        iter::chain(intermediate_iter, last_iter)
+            let last_station_nodes = (last_window == Some(idx))
+                .then(|| next_stn_nodes.iter().map(|&node| (node, Some(1.0))));
+            curr.progresses(world, next_stn_nodes).chain(last_station_nodes.into_iter().flatten())
+        })
     }
 
     /// Prepare a lookup for the
