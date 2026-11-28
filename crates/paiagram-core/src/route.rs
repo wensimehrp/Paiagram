@@ -210,19 +210,7 @@ impl RouteIntervals {
                 continue;
             };
             let mut bucket = cache.map.remove(&trip_key).unwrap_or_default();
-            bucket.clear();
-            trip.schedule.estimates(&world.graph, |est| {
-                let update = |a, b| {
-                    prep_marey::make_trip_segments(a, b, |node_key| {
-                        node_lookup.get(&node_key).map_or(&[], SmallVec::as_slice)
-                    })
-                };
-                let mut all_edges = est.iter().fold(
-                    prep_marey::TripAllEdges { active: TripBucket::new(), finalized: &mut bucket },
-                    update,
-                );
-                all_edges.finalized.extend(all_edges.active.drain(..));
-            });
+            prep_marey::make_trip_segments(&mut bucket, &trip.schedule, &world.graph, &node_lookup);
             if !bucket.is_empty() {
                 cache.map.insert(trip_key, bucket);
             }
@@ -233,18 +221,7 @@ impl RouteIntervals {
     pub fn populate_schedule(&self, world: &World, schedule: &TripSchedule) -> Option<TripBucket> {
         let node_lookup = self.prepare_lookup(world);
         let mut bucket = TripBucket::new();
-        schedule.estimates(&world.graph, |est| {
-            let update = |a, b| {
-                prep_marey::make_trip_segments(a, b, |node_key| {
-                    node_lookup.get(&node_key).map_or(&[], SmallVec::as_slice)
-                })
-            };
-            let mut all_edges = est.iter().fold(
-                prep_marey::TripAllEdges { active: TripBucket::new(), finalized: &mut bucket },
-                update,
-            );
-            all_edges.finalized.extend(all_edges.active.drain(..));
-        });
+        prep_marey::make_trip_segments(&mut bucket, schedule, &world.graph, &node_lookup);
         Some(bucket)
     }
 

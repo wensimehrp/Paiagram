@@ -1,19 +1,40 @@
 use smallvec::SmallVec;
 
-use crate::NodeKey;
+use crate::graph::Graph;
 use crate::route::TripBucket;
-use crate::trip::{EstimateEntry, TEstimate};
+use crate::trip::{EstimateEntry, TEstimate, TripSchedule};
+use crate::{NodeKey, NodeKeyHashMap};
 
-pub(super) struct TripAllEdges<'a> {
+struct TripAllEdges<'a> {
     /// Active edges that may be expanded.
-    pub active: TripBucket,
+    active: TripBucket,
     /// Finalized edges that are either invalidated because of an invalid estimate or finalized
     /// because it's impossible to extend the edge any more
-    pub finalized: &'a mut TripBucket,
+    finalized: &'a mut TripBucket,
+}
+
+pub(super) fn make_trip_segments<'a>(
+    curr_bucket: &'a mut TripBucket,
+    schedule: &TripSchedule,
+    graph: &Graph,
+    node_lookup: &NodeKeyHashMap<SmallVec<[(u32, f32); 1]>>,
+) {
+    curr_bucket.clear();
+    schedule.estimates(graph, |est| {
+        let mut final_state = est.iter().fold(
+            TripAllEdges { active: TripBucket::new(), finalized: curr_bucket },
+            |all_edges, elem| {
+                _make_trip_segments(all_edges, elem, |key| {
+                    node_lookup.get(&key).map_or_default(SmallVec::as_slice)
+                })
+            },
+        );
+        final_state.finalized.extend(final_state.active.drain(..));
+    });
 }
 
 /// Prepare the segments for a trip on a marey chart
-pub(super) fn make_trip_segments<'a>(
+fn _make_trip_segments<'a>(
     mut all_edges: TripAllEdges<'a>,
     (estimate, entry): &(Option<TEstimate>, EstimateEntry),
     mut node_lookup: impl FnMut(NodeKey) -> &'a [(u32, f32)],
