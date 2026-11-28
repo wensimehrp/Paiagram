@@ -9,9 +9,8 @@ The documentation uses [Typst](https://typst.app) and
 [Haita](https://wensimehrp.github.io/haita).
 
 You can build the documentation and the site by running `./site.typ compile` in the
-**workspace root** (i.e. Paiagram/). This produces the website _and_ the user documentation in a
-folder named `site`. You can also launch a local development server by running `./site.typ watch`.
-There is no way to only build the docs without building the site. The design is intentional.
+**workspace root** (i.e. Paiagram/). This produces the website in a folder named `site`. You can
+also launch a local development server by running `./site.typ watch`.
 
 ## Formatting
 
