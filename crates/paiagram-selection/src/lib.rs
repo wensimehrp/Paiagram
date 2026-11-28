@@ -37,7 +37,7 @@ macro_rules! gen_selected_items {
             }
         }
         impl SelectedItems {
-            fn toggle(&mut self, selected: SelectedItem) {
+            pub fn toggle(&mut self, selected: SelectedItem) {
                 match (selected, &mut *self) {
                     $((
                         SelectedItem::$selected_name(new),
@@ -63,7 +63,7 @@ macro_rules! gen_selected_items {
                     _ => {}
                 }
             }
-            fn merge(&mut self, selected: SelectedItem) {
+            pub fn merge(&mut self, selected: SelectedItem) {
                 match (selected, self) {
                     $((
                         SelectedItem::$selected_name(new),

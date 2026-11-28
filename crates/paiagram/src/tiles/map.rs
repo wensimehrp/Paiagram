@@ -8,6 +8,7 @@ use walkers::{HttpTiles, Map, MapMemory, Projector};
 use super::Tile;
 use crate::App;
 mod autonavi;
+mod display_node_selection;
 mod display_selected_content;
 pub(crate) mod gpu_draw;
 mod map_content;

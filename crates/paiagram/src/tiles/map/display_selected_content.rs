@@ -1,13 +1,15 @@
 use egui::*;
 use itertools::Itertools;
 use paiagram_core::trip::TripSchedule;
-use paiagram_core::{Coord, IntervalKey, Node, NodeKey, Station, StationKey, Wfc, World, XyPos};
+use paiagram_core::{
+    Coord, IntervalKey, Node, NodeKey, RouteKey, Station, StationKey, Wfc, World, XyPos,
+};
 use paiagram_selection::{SelectedItems, TripSelection};
 use walkers::Projector;
 
 use crate::App;
+use crate::tiles::map::display_node_selection::{highlight_node_selection, try_connect_node};
 use crate::tiles::map::projection::XyProjection;
-use crate::tiles::map::select_content::find_node_within_range;
 use crate::trip_schedule_visual::WithVisualMod;
 
 pub fn display_selected_content(
@@ -30,11 +32,7 @@ pub fn display_selected_content(
     let smoothed_node_id = ui.scope_id().with("node pointer animation");
     match &app.selected_items {
         SelectedItems::Trips(trips) => {
-            for TripSelection {
-                trip_key,
-                editing_offset,
-            } in trips
-            {
+            for TripSelection { trip_key, editing_offset } in trips {
                 let Some(trip) = app.trips.get(trip_key) else {
                     continue;
                 };
@@ -52,10 +50,18 @@ pub fn display_selected_content(
         }
         SelectedItems::Nodes(selected_nodes) => {
             remove_smoothed_node_pos = false;
-            if let Some(pair_to_connect) = handle_node_selection(
+            let &last_node = selected_nodes.last();
+            if let Some(new_route) = highlight_node_selection(ui, selected_nodes, coord_to_pos, app)
+            {
+                let _ = app.mutate(|mut world| {
+                    world.routes.insert(RouteKey::new(), Wfc::new(new_route));
+                    Ok(world)
+                });
+                app.selected_items = SelectedItems::None;
+            } else if let Some(to_connect) = try_connect_node(
                 ui,
                 map_response,
-                selected_nodes,
+                last_node,
                 coord_to_pos,
                 pos_to_xy,
                 xy_to_pos,
@@ -63,12 +69,11 @@ pub fn display_selected_content(
                 smoothed_node_id,
             ) {
                 let _ = app.mutate(|mut world| {
-                    world.graph.connect_nodes(pair_to_connect);
+                    world.graph.connect_nodes((last_node, to_connect));
                     Ok(world)
                 });
             }
         }
-        // SelectedItems::TripExtension((trip_key, focused_pos)) => {}
         SelectedItems::Intervals(intervals) => {
             for interval_key in intervals {
                 let Some(interval) = app.graph.intervals().get(interval_key) else {
@@ -86,14 +91,17 @@ pub fn display_selected_content(
                 unreachable!()
             };
             let pos = coord_to_pos(*coord);
-            let resp = ui
-                .interact(
-                    Rect::from_pos(pos).expand(10.0),
-                    ui.scope_id().with("coordinate interaction"),
-                    Sense::drag(),
-                )
-                .on_hover_and_drag_cursor(CursorIcon::Grabbing)
-                .on_hover_cursor(CursorIcon::Grab);
+            let resp = ui.interact(
+                Rect::from_pos(pos).expand(10.0),
+                ui.scope_id().with("coordinate interaction"),
+                Sense::drag(),
+            );
+            if resp.hovered() {
+                ui.set_cursor_icon(CursorIcon::Grab);
+            }
+            if resp.dragged() {
+                ui.set_cursor_icon(CursorIcon::Grabbing);
+            }
             ui.painter().circle(
                 pos,
                 5.0,
@@ -105,16 +113,26 @@ pub fn display_selected_content(
             {
                 *coord = pos_to_coord(pointer_pos)
             }
-            let popup = Popup::from_response(&resp).kind(PopupKind::Menu).show(|ui| {
-                ui.add(WidgetAtom::new((
-                    RichText::new("New Node").strong().atom_grow(true),
-                    coord_type.display(*coord).atom_align(Align2::RIGHT_CENTER),
-                )));
-                ui.horizontal(|ui| {
-                    ui.text_edit_singleline(edit_buf);
-                    ui.button("Add").clicked()
-                })
-            });
+            let popup = Popup::from_response(&resp)
+                .kind(PopupKind::Menu)
+                .layout(Layout::top_down_justified(Align::Min))
+                .show(|ui| {
+                    ui.add(WidgetAtom::new((
+                        RichText::new("New Node")
+                            .strong()
+                            .atom_grow(true)
+                            .atom_align(Align2::LEFT_CENTER),
+                        coord_type.display(*coord).atom_align(Align2::RIGHT_CENTER),
+                    )));
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            TextEdit::singleline(edit_buf)
+                                .hint_text("Enter new node name...")
+                                .desired_width(200.0),
+                        );
+                        ui.button("Add").clicked()
+                    })
+                });
             // stupid lifetime stuff
             if let Some(inner) = popup
                 && inner.inner.inner
@@ -126,19 +144,13 @@ pub fn display_selected_content(
                     let stn_key = StationKey::new();
                     world.stations.insert(
                         stn_key,
-                        Wfc::new(Station {
-                            name: new_name.clone().into(),
-                            pos: new_coord,
-                        }),
+                        Wfc::new(Station { name: new_name.clone().into(), pos: new_coord }),
                     );
-                    world.graph.insert_node(
-                        NodeKey::new(),
-                        Node {
-                            name: new_name.into(),
-                            parent: stn_key,
-                            pos: new_coord,
-                        },
-                    );
+                    world.graph.insert_node(NodeKey::new(), Node {
+                        name: new_name.into(),
+                        parent: stn_key,
+                        pos: new_coord,
+                    });
                     Ok(world)
                 });
             }
@@ -193,62 +205,4 @@ fn map_trip_lines(
         }
         v
     })
-}
-
-fn handle_node_selection(
-    ui: &mut Ui,
-    map_response: &Response,
-    selected_nodes: &[NodeKey],
-    coord_to_pos: impl Fn(Coord) -> Pos2 + Copy,
-    pos_to_xy: impl Fn(Pos2) -> XyPos + Copy,
-    xy_to_pos: impl Fn(XyPos) -> Pos2 + Copy,
-    app: &App,
-    smoothed_node_id: Id,
-) -> Option<(NodeKey, NodeKey)> {
-    for node in selected_nodes.iter().filter_map(|key| app.graph.nodes().get(key)) {
-        ui.painter().circle(
-            coord_to_pos(node.pos),
-            5.0,
-            Color32::RED.gamma_multiply(0.5),
-            Stroke::new(1.5, Color32::RED),
-        );
-    }
-    let selected = selected_nodes.first()?;
-    let node = app.graph.nodes().get(selected)?;
-    let pointer_pos = ui.pointer_hover_pos()?;
-    let aabb = Rect::from_pos(pointer_pos).expand(200.0);
-    let found = find_node_within_range(
-        &app.spatial().nodes,
-        pos_to_xy(aabb.left_top()),
-        pos_to_xy(aabb.right_bottom()),
-        pointer_pos,
-        xy_to_pos,
-    );
-    let mut requires_repaint = false;
-    let dt = ui.input(|input| input.stable_dt).at_most(0.1);
-    let new_pos = found.map_or(pointer_pos, |n| xy_to_pos(n.xy));
-    let smoothed_pos = ui.data_mut(|data| {
-        let smoothed: &mut Pos2 = data.get_temp_mut_or(smoothed_node_id, new_pos);
-        let t = emath::exponential_smooth_factor(0.9, 0.05, dt);
-        *smoothed = smoothed.lerp(new_pos, t);
-        if smoothed.distance_sq(new_pos) > 0.1 * 0.1 {
-            requires_repaint = true;
-        }
-        *smoothed
-    });
-    if requires_repaint {
-        ui.request_repaint();
-    }
-    ui.painter().line_segment(
-        [coord_to_pos(node.pos), smoothed_pos],
-        Stroke::new(2.0, Color32::RED),
-    );
-    ui.painter().circle(
-        smoothed_pos,
-        4.0,
-        Color32::RED.gamma_multiply(0.5),
-        Stroke::new(1.0, Color32::RED),
-    );
-    let connected_node = found?.node_key;
-    map_response.clicked().then_some((*selected, connected_node))
 }
