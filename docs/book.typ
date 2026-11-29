@@ -40,8 +40,8 @@
   ),
   tree: (
     chapter-path("index"),
-    chapter-path("resources"),
     chapter-path("a-guide-to-timetabling"),
+    chapter-path("resources"),
     other(content: [= Model], children: (
       chapter-path("model/network"),
       chapter-path("model/route"),
