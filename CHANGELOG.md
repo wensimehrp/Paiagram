@@ -11,24 +11,39 @@ documentation. This changelog includes changes to the following:
 - <https://paiagram.com> website
 - Paiagram's documentation
 
-## Unreleased
+## 0.2.0 (Nov. 28, 2026)
+
+See [wensim's blog post](https://wensimehrp.github.io/posts/paiagram-1.html) for more
+details on the changes to the core architecture.
+
+Please note that there are many changes that are not covered in this changelog due to the scale of
+this version.
 
 ### Added
 
-- Added Undo/redo system
-- The application now runs multi-threaded on both native and web.
-  Now the app doesn't freeze when processing data.
+- **Native & Web Multithreading:** Heavy calculations, spatial indexing, and data loading now run off
+  the main thread on both native and WebAssembly builds, reducing UI freezes.
+- **Project Saving & Recovery:** Added `.paia` file saving (`Save` / `Save As`), periodic autosave,
+  and automatic emergency backups on crash or exit.
+- Added **Route Timetable** and **Service Classes** tiles.
+- **Extensions & Profiling:** Added initial JavaScript scripting/extension support and a built-in profiler.
+- **New Website:** Redesigned <https://paiagram.com>.
+  - Added [visitor metrics](https://stats.paiagram.com/share/O6Qv1L1GGWr5NUlG).
+- **New Font:** Added `Paiagram-Timetable-Font` and used the font to display all times and some trip names.
 
 ### Changed
 
-- Redesigned <https://paiagram.com> website.
-- Updated `egui` UI framework to version `0.36.2`.
-- Tabs are now tiles
+- **Core Architecture:**
+  - Removed Bevy ECS (See the [blog post](https://wensimehrp.github.io/posts/paiagram-1.html) for details)
+- **UI & Typography:**
+  - Tabs are now **Tiles** (`Graph` reworked, `Diagram` renamed to `Marey`).
+  - Updated `egui` UI framework to version `0.36.2`.
+  - Improved command palette search responsiveness.
 
 ### Removed
 
-- Removed LLT Import.
-- Derived travel modes.
+- Removed LLT import and derived travel modes.
+- Removed the antialiasing mode toggle.
 
 ## 0.1.3-alpha (May. 29, 2026)
 
