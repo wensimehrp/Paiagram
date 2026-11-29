@@ -22,6 +22,13 @@ exit 1
 
 #document("font.html", include "Paiagram-Timetable-Font/font-page.typ") <font-page>
 
+#document("404.html")[
+  #title[404]
+  There's nothing here!\
+  Please make sure that you've entered the correct URL.\
+  #link(<index>)[Return to home page]
+]
+
 #document("index.html", h.html(lang: "en")[
   #h.head[
     #h.meta(charset: "utf-8")
