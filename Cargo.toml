@@ -66,6 +66,9 @@ fdg-sim = "0.9.1"
 fontdb = "0.24.0"
 futures-channel = "0.3.34"
 git-version = "0.3.9"
+# use this rev for microlp 0.7.0
+# good_lp = { git = "https://github.com/rust-or/good_lp", rev = "9040373c8eae400474690c23437518947353be36" }
+good_lp = { version = "1.15.3", default-features = false, features = ["microlp"] }
 gtfs-structures = { version = "0.50.1", default-features = false }
 ib-matcher = { version = "0.4.5", features = ["pinyin", "romaji"] }
 idb = "0.6.5"
