@@ -8,7 +8,7 @@
 
 <!--typst-end-exclude-->
 
-Paiagram is a user-friendly transit scheduler and visualizer. Paiagram has:
+Paiagram is a fast and modern transit scheduler and visualizer. Paiagram has:
 
 - **GPU-accelerated** workspaces, including a Marey diagram editor and a map tile viewer.
 - **Arbitrary network graphs**: model single through quadruple-track (or unlimited) routes
