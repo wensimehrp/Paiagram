@@ -23,16 +23,17 @@ Paiagram is a user-friendly transit scheduler and visualizer. Paiagram has:
 
 ## Compiling and Development
 
-Please refer to [Contributor's Notes] for details.
+Please refer to [Contributor's Notes](./CONTRIBUTING.md) for details on project
+development, including how to compile the project.
 
 ## Contributing
 
 We welcome any sort of contributions, as long as they are helpful. Please read the
-[Contributor's Notes](CONTRIBUTING.md) carefully before starting to contribute.
+[Contributor's Notes](./CONTRIBUTING.md) carefully before starting to contribute.
 
 ## License
 
-Paiagram is released under [Mozilla Public License, Version 2.0.](LICENSE.md)
+Paiagram is released under [Mozilla Public License, Version 2.0.](./LICENSE.md)
 
 ## Translation Status
 

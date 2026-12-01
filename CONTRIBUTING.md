@@ -24,8 +24,10 @@ them.
 ## Compiling
 
 - For Nix users: simply run `nix develop .#default` and `cargo run --release`
-- For non-Nix users: you'll need the dependencies listed in [`flake.nix`](./flake.nix).
-  Specifically, look for `runtimeLibs` and `buildInputs`.
+- For non-Nix users:
+  - you'll need the dependencies listed in [`flake.nix`](./flake.nix).
+    Specifically, look for `runtimeLibs` and `buildInputs`.
+  - Then run `cargo run --release`
 
 ## AI Policy
 
