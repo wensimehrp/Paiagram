@@ -10,22 +10,25 @@ license.workspace = true
 rustdoc-args = ["--cfg", "docsrs"]
 all-features = true
 
+[features]
+serde = ["dep:serde", "petgraph/serde-1", "smallvec/serde"]
+
 [dependencies]
 derive_more.workspace = true
 either.workspace = true
 encoding_rs.workspace = true
 log.workspace = true
+logos = "0.16.1"
 paiagram-oudia-macros.workspace = true
 paste.workspace = true
 pest.workspace = true
 pest_consume.workspace = true
 petgraph.workspace = true
-serde = { version = "1.0.228", features = ["derive"], optional = true }
+serde = { workspace = true, features = ["derive"], optional = true }
 smallvec.workspace = true
+smallvec2 = { package = "smallvec", version = "2.0.0-rc.1" }
 thiserror.workspace = true
 
 [dev-dependencies]
 env_logger.workspace = true
-
-[features]
-serde = ["dep:serde", "petgraph/serde-1", "smallvec/serde"]
+pretty_assertions = "1.4.1"
