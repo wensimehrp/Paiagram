@@ -5,6 +5,7 @@ edition.workspace = true
 description = "Utility for parsing .oud and .oud2 formats."
 repository.workspace = true
 license.workspace = true
+exclude = ["test/*"]
 
 [package.metadata.docs.rs]
 rustdoc-args = ["--cfg", "docsrs"]
