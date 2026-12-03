@@ -10,7 +10,7 @@ use thiserror::Error;
 use crate::Structure;
 use crate::ir_macros::make_ir_enum;
 use crate::operation::{InsertOperation, parse_to_operation_hierarchy, parse_to_raw_operation};
-use crate::time::Time;
+use crate::time::{ParseTimeError, Time};
 use crate::timetable::{TimetableEntry, normalize_times};
 
 mod diagram_trips;
@@ -639,6 +639,8 @@ pub enum IrConversionError {
     ColorConversionError(String),
     #[error("Structure is empty while parsing {0}")]
     EmptyError(&'static str),
+    #[error("Could not parse time: {0}")]
+    ParseTimeError(ParseTimeError),
 }
 
 impl From<std::convert::Infallible> for IrConversionError {

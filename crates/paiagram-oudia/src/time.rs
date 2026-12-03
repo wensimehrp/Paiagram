@@ -5,8 +5,7 @@ use std::num::ParseIntError;
 use derive_more::{Add, AddAssign, Sub, SubAssign};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-
-use crate::ast::SerializeToOud;
+use thiserror::Error;
 
 /// A Time
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Add, AddAssign, Sub, SubAssign, Hash)]
@@ -21,14 +20,38 @@ impl Debug for Time {
 
 impl Display for Time {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:02}:{:02}:{:02}", self.hour(), self.minute(), self.second())
+        let s = self.second();
+        if s == 0 {
+            write!(f, "{}{:02}", self.hour(), self.minute())
+        } else {
+            write!(f, "{}{:02}{:02}", self.hour(), self.minute(), s)
+        }
     }
 }
 
+#[derive(Error, Debug)]
+pub enum ParseTimeError {
+    #[error("Failed to parse integer: {0}")]
+    ParseIntError(#[from] ParseIntError),
+    #[error("Invalid string length. Expected 3, 4, 5, or 6, got {0}")]
+    InvalidLength(usize),
+}
+
 impl std::str::FromStr for Time {
-    type Err = ParseIntError;
+    type Err = ParseTimeError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::from_oud_str(s)
+        let len = s.len();
+        let num: u32 = s.parse()?;
+        let time = match len {
+            3 | 4 | 5 | 6 => {
+                let s = num % 100;
+                let m = num / 100 % 100;
+                let h = num / 100 / 100 % 100;
+                Time::from_hms(h as i32, m as i32, s as i32)
+            }
+            len => return Err(ParseTimeError::InvalidLength(len)),
+        };
+        Ok(time)
     }
 }
 
@@ -56,14 +79,8 @@ impl Time {
     }
 }
 
-impl SerializeToOud for Time {
-    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        buf.write_all(Time::to_oud_string(*self).as_bytes())?;
-        Ok(())
-    }
-}
-
 impl Time {
+    #[deprecated]
     pub fn to_oud_string(self) -> String {
         let s = self.second();
         if s == 0 {
@@ -72,6 +89,7 @@ impl Time {
             format!("{}{:02}{:02}", self.hour(), self.minute(), s)
         }
     }
+    #[deprecated]
     pub fn from_oud_str(s: &str) -> Result<Self, ParseIntError> {
         match s.len() {
             3 => {

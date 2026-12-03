@@ -1,29 +1,103 @@
 use std::borrow::Cow;
-use std::fmt::Display;
 use std::num::ParseIntError;
 use std::str::FromStr;
 
-use crate::Time;
-use crate::new_ast::{Ast, QueryOud, Str};
+use crate::new_ast::{Ast, Str};
+use crate::new_timetable::{
+    Color, Direction, ParseDirectionError, ParseServiceModeError, ParseTimetableEntryError,
+    TimetableEntry, parse_timetable_entries,
+};
 
 mod macros;
-use macros::{Error, Result, ir};
+use logos::{Source, Span};
+use macros::{AstAccessMode, IrFieldMode, ir};
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+#[error(
+    "Failed to parse `{}.{}`: {source}",
+    ir_struct.unwrap_or("UNKNOWN"),
+    field.unwrap_or("UNKNOWN")
+)]
+pub struct ParseIrError {
+    pub ir_struct: Option<&'static str>,
+    pub field: Option<&'static str>,
+    pub span: Option<Span>,
+    pub source: ParseIrErrorKind,
+}
+
+impl ParseIrError {
+    /// Populate missing data as we propagate the error.
+    pub(crate) fn populate<T>(self, field: &'static str, span: Option<Span>) -> Self {
+        Self {
+            ir_struct: self.ir_struct.or(Some(std::any::type_name::<T>())),
+            field: self.field.or(Some(field)),
+            span: self.span.or(span),
+            source: self.source,
+        }
+    }
+    /// Display the error
+    pub fn display<'src, 'err>(&'err self, src: &'src str) -> ParseIrErrorDisplay<'src, 'err> {
+        ParseIrErrorDisplay { src, err: &self }
+    }
+}
+
+/// Struct for displaying [`ParseIrError`].
+pub struct ParseIrErrorDisplay<'src, 'err> {
+    pub(crate) src: &'src str,
+    pub(crate) err: &'err ParseIrError,
+}
+
+impl<'src, 'err> std::fmt::Display for ParseIrErrorDisplay<'src, 'err> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(span) = self.err.span.clone()
+            && let Some(slice) = self.src.slice(span.clone())
+        {
+            let line = self.src[..span.start].matches('\n').count() + 1;
+            writeln!(f, "Error: {}\nOn line {line} in input:\n{slice}", self.err)
+        } else {
+            writeln!(f, "Error: {}", self.err)
+        }
+    }
+}
+
+#[derive(Error, Debug)]
+pub enum ParseIrErrorKind {
+    #[error("Failed to parse service mode: {0}")]
+    ParseServiceModeError(#[from] ParseServiceModeError),
+    #[error("Field is missing")]
+    MissingField,
+    #[error("The field exists, but it is missing data")]
+    MissingData,
+    #[error("Failed to parse integer: {0}")]
+    ParseIntError(#[from] ParseIntError),
+    #[error("Failed to parse timetable entry: {0}")]
+    ParseTimetableEntryError(#[from] ParseTimetableEntryError),
+    #[error("Failed to parse direction: {0}")]
+    ParseDirectionError(#[from] ParseDirectionError),
+}
+
+impl From<ParseIrErrorKind> for ParseIrError {
+    fn from(source: ParseIrErrorKind) -> Self {
+        Self { ir_struct: None, field: None, span: None, source }
+    }
+}
+
+pub type Result<T> = std::result::Result<T, ParseIrError>;
 
 /// Extract the first string slice
 fn first_str<'a>(strs: &'a [Str<'a>]) -> Result<Str<'a>> {
-    strs.first().map(|s| Cow::Borrowed(s.as_ref())).ok_or("Entry is empty".into())
+    strs.first().map(|s| Cow::Borrowed(s.as_ref())).ok_or(ParseIrErrorKind::MissingData.into())
 }
 
+/// Extract the first string slice and run [`str::parse`] on the string value.
 fn first_str_parse<'a, T>(strs: &'a [Str<'a>]) -> Result<T>
 where
     T: FromStr,
-    <T as FromStr>::Err: Display,
+    <T as FromStr>::Err: Into<ParseIrErrorKind>,
 {
-    first_str(strs).and_then(|s| {
-        s.parse::<T>().map_err(|err| {
-            format!("failed to parse `{s}` to `{}`: {err}", std::any::type_name::<T>())
-        })
-    })
+    let s = first_str(strs)?;
+    s.parse::<T>().map_err(Into::into).map_err(Into::into)
 }
 
 ir! {
@@ -48,7 +122,8 @@ ir! {
 
 ir! {
     ServiceClass<'a>;
-    name: Ident(Str<'a>) => Pair("Syubetsumei", first_str),
+    name:               Ident(Str<'a>) => Pair("Syubetsumei", first_str),
+    diagram_line_color: Ident(Color)   => Pair("DiagramSenColor", first_str_parse::<Color>),
 }
 
 ir! {
@@ -56,116 +131,14 @@ ir! {
     name:           Ident(Str<'a>) => Pair("DiaName", first_str),
     outbound_trips: Vec(Trip<'a>)  => ObjectObject(&["Kudari", "Ressya"], Trip::try_from),
     inbound_trips:  Vec(Trip<'a>)  => ObjectObject(&["Nobori", "Ressya"], Trip::try_from),
-    service_class_index: Option(usize) => Pair("Syubetsu", first_str_parse::<usize>),
 }
 
 ir! {
     Trip<'a>;
-    name: Option(Str<'a>) => Pair("Ressyabangou", first_str),
-    timetable: Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries)
-}
-
-#[derive(Clone, Debug, PartialEq, Default)]
-#[repr(u32)]
-pub enum ServiceMode {
-    /// The trip does not visit the station
-    #[default]
-    NoOperation = 0,
-    /// The trip visits the station and stops
-    Stop = 1,
-    /// The trip visits the station but does not stop
-    Pass = 2,
-}
-
-impl FromStr for ServiceMode {
-    type Err = ParseIntError;
-    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
-        s.parse::<u32>().and_then(|num| match num {
-            0 => Ok(Self::NoOperation),
-            1 => Ok(Self::Stop),
-            2 => Ok(Self::Pass),
-            _ => "invalid".parse::<u32>().map(|_| Self::NoOperation),
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct TimetableEntry {
-    pub service_mode: ServiceMode,
-    pub arrival_time: Option<Time>,
-    pub departure_time: Option<Time>,
-    pub track_index: Option<usize>,
-}
-
-impl FromStr for TimetableEntry {
-    type Err = ParseIntError;
-    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
-        if s.is_empty() {
-            return Ok(Self {
-                service_mode: ServiceMode::NoOperation,
-                arrival_time: None,
-                departure_time: None,
-                track_index: None,
-            });
-        }
-        let service_mode;
-        let mut arrival_time = None;
-        let mut departure_time = None;
-        let mut track_index = None;
-
-        let head = match s.split_once('$') {
-            Some((h, track)) => {
-                track_index = Some(track);
-                h
-            }
-            None => s,
-        };
-
-        match head.split_once(';') {
-            Some((mode, times)) => {
-                service_mode = Some(mode);
-
-                match times.split_once('/') {
-                    Some((arr, dep)) => {
-                        arrival_time = Some(arr);
-                        departure_time = Some(dep);
-                    }
-                    None => {
-                        departure_time = Some(times);
-                    }
-                }
-            }
-            None => {
-                service_mode = Some(head);
-            }
-        }
-        use FromStr as F;
-        fn sanitize(s: Option<&str>) -> Option<&str> {
-            s.and_then(|u| (!u.is_empty()).then_some(u))
-        }
-        Ok(TimetableEntry {
-            track_index: sanitize(track_index).map(F::from_str).transpose()?,
-            service_mode: sanitize(service_mode).map(F::from_str).transpose()?.unwrap_or_default(),
-            arrival_time: sanitize(arrival_time).map(F::from_str).transpose()?,
-            departure_time: sanitize(departure_time).map(F::from_str).transpose()?,
-        })
-    }
-}
-
-fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>> {
-    let times = ast
-        .iter()
-        .filter_map(Ast::pair)
-        .filter_map(|(k, v)| (k == "EkiJikoku").then_some(v))
-        .next()
-        .ok_or("Missing field `EkiJikoku` while parsing timetable")?;
-    #[allow(unused_mut)]
-    let mut times = times
-        .iter()
-        .map(|s| TimetableEntry::from_str(s))
-        .collect::<std::result::Result<_, _>>()
-        .map_err(|e: ParseIntError| format!("Failed to parse number: {e}"))?;
-    Ok(times)
+    name:      Option(Str<'a>)            => Pair("Ressyabangou", first_str),
+    direction: Ident(Direction)           => Pair("Houkou", first_str_parse::<Direction>),
+    service_class_index: Option(usize)    => Pair("Syubetsu", first_str_parse::<usize>),
+    timetable: Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
 }
 
 #[cfg(test)]
@@ -176,7 +149,11 @@ mod test {
     fn one() {
         let f = include_str!("../test/sample.oud2");
         let ast = ObjectBody::try_from(f).unwrap();
-        let root = Root::try_from(ast.as_slice()).unwrap();
-        dbg!(root);
+        match Root::try_from(ast.as_slice()) {
+            Ok(root) => {
+                dbg!(root);
+            }
+            Err(e) => panic!("{}", e.display(f)),
+        }
     }
 }
