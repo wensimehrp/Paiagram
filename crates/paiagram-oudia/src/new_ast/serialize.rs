@@ -27,13 +27,13 @@ pub trait SerializeToOud {
 impl<'a> SerializeToOud for Ast<'a> {
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
         match self {
-            Self::Object(key, val) => {
+            Self::Object(key, _, val) => {
                 buf.write_all(key.as_bytes())?;
                 buf.write_all(b".\n")?;
                 val.serialize_oud_to(buf)?;
                 buf.write_all(b".\n")?;
             }
-            Self::Pair(key, val) => {
+            Self::Pair(key, _, val) => {
                 buf.write_all(key.as_bytes())?;
                 buf.write_all(b"=")?;
                 if let Some((first, rest)) = val.split_first() {

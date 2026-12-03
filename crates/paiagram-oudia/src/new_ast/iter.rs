@@ -23,7 +23,7 @@ impl<'a, 'ast: 'a> QueryOud<'a, 'ast> for &'a ObjectBody<'ast> {
 impl<'a, 'ast: 'a> QueryOud<'a, 'ast> for &'a Ast<'ast> {
     fn query_all(self, key: &'a str) -> impl Iterator<Item = &'a Ast<'ast>> + 'a {
         let slice = match self {
-            Ast::Object(_, vals) => vals.0.as_slice(),
+            Ast::Object(_, _, vals) => vals.0.as_slice(),
             _ => &[],
         };
         slice.iter().filter(move |node| node.key() == key)

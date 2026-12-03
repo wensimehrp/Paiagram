@@ -15,40 +15,44 @@ pub(crate) type Str<'a> = Cow<'a, str>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ast<'a> {
     /// A simple key-values pair.
-    Pair(Str<'a>, SmallVec<Str<'a>, 1>),
+    Pair(Str<'a>, Option<Span>, SmallVec<Str<'a>, 1>),
     /// A node that contains multiple AST nodes. Name inspired by JavaScript.
-    Object(Str<'a>, ObjectBody<'a>),
+    Object(Str<'a>, Option<Span>, ObjectBody<'a>),
 }
 
 impl<'a> Ast<'a> {
     /// Returns the key of this AST node.
     pub fn key(&self) -> &str {
         match self {
-            Self::Pair(key, _) | Self::Object(key, _) => key,
+            Self::Pair(key, ..) | Self::Object(key, ..) => key,
         }
     }
     /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Pair`];
     /// None if the node is a [`Ast::Object`].
     pub fn pair(&self) -> Option<(&Str<'a>, &SmallVec<Str<'a>, 1>)> {
-        if let Self::Pair(k, v) = &self { Some((k, v)) } else { None }
+        if let Self::Pair(k, _, v) = &self { Some((k, v)) } else { None }
     }
     /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Object`];
     /// None if the node is a [`Ast::Pair`].
     pub fn object(&self) -> Option<(&Str<'a>, &ObjectBody<'a>)> {
-        if let Self::Object(k, v) = &self { Some((k, v)) } else { None }
+        if let Self::Object(k, _, v) = &self { Some((k, v)) } else { None }
     }
     /// Creates an owned version of the AST
     pub fn to_owned(&self) -> Ast<'static> {
         match self {
-            Ast::Pair(key, val) => Ast::Pair(
+            Ast::Pair(key, _, val) => Ast::Pair(
                 Cow::Owned(key.to_string()),
+                None,
                 val.iter().map(ToString::to_string).map(Cow::Owned).collect(),
             ),
-            Ast::Object(key, val) => Ast::Object(Cow::Owned(key.to_string()), val.to_owned()),
+            Ast::Object(key, _, val) => {
+                Ast::Object(Cow::Owned(key.to_string()), None, val.to_owned())
+            }
         }
     }
 }
 
+/// The body of an [`Ast::Object`]. Newtype wrapper of `Vec<..>` because Rust is annoying.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ObjectBody<'a>(pub Vec<Ast<'a>>);
 
@@ -73,12 +77,12 @@ enum AstToken<'a> {
     /// The start of a [`Ast::Object`]
     #[regex(r"[A-Za-z0-9_]+\.", |lex| lex.slice().trim_suffix("."))]
     ObjectStart(&'a str),
+    /// A [`Ast::Pair`]
     #[regex(
         r"[A-Za-z0-9_\.]+=[^\n]*",
         |lex| lex.slice().trim().split_once("=").unwrap(),
         allow_greedy = true,
     )]
-    /// A [`Ast::Pair`]
     Pair((&'a str, &'a str)),
     /// The end of a [`Ast::Object`]
     #[token(".")]
@@ -100,22 +104,25 @@ pub struct AstParseError<'a> {
 fn parse_object_content<'source>(
     is_root: bool,
     lexer: &mut Lexer<'source, AstToken<'source>>,
-) -> Result<Vec<Ast<'source>>, (String, Span)> {
+) -> Result<(Vec<Ast<'source>>, Span), (String, Span)> {
     let mut acc = Vec::new();
-    let span = lexer.span();
     while let Some(token) = lexer.next() {
+        let span = lexer.span();
         match token {
             Ok(AstToken::ObjectStart(key)) => {
-                acc.push(Ast::Object(key.into(), ObjectBody(parse_object_content(false, lexer)?)));
+                let (body, end_span) = parse_object_content(false, lexer)?;
+                acc.push(Ast::Object(key.into(), Some(span.start..end_span.end), ObjectBody(body)));
             }
-            Ok(AstToken::Pair((key, val))) => {
-                acc.push(Ast::Pair(key.into(), val.split(",").map(Cow::from).collect()))
-            }
+            Ok(AstToken::Pair((key, val))) => acc.push(Ast::Pair(
+                key.into(),
+                Some(span.clone()),
+                val.split(",").map(Cow::from).collect(),
+            )),
             Ok(AstToken::ObjectEnd) => {
                 if is_root {
                     return Err(("Unexpected end delimiter".into(), span));
                 } else {
-                    return Ok(acc);
+                    return Ok((acc, span));
                 }
             }
             Ok(AstToken::Linebreak) => {
@@ -126,10 +133,10 @@ fn parse_object_content<'source>(
     }
     if is_root {
         // Run out of tokens. Should be valid
-        Ok(acc)
+        Ok((acc, lexer.span()))
     } else {
         // Not root and no tokens left
-        Err(("Unexpected end of input".into(), span))
+        Err(("Unexpected end of input".into(), lexer.span()))
     }
 }
 
@@ -137,14 +144,14 @@ impl<'a> TryFrom<&'a str> for ObjectBody<'a> {
     type Error = AstParseError<'a>;
     fn try_from(value: &'a str) -> Result<Self, Self::Error> {
         let mut lexer = Lexer::new(value.trim_prefix('\u{feff}'));
-        parse_object_content(true, &mut lexer).map(ObjectBody).map_err(|(msg, span)| {
-            AstParseError {
+        parse_object_content(true, &mut lexer).map(|(body, _)| ObjectBody(body)).map_err(
+            |(msg, span)| AstParseError {
                 msg,
                 span: span.clone(),
                 span_txt: &value[span.clone()],
                 line: value[..span.start].matches('\n').count() + 1,
-            }
-        })
+            },
+        )
     }
 }
 
