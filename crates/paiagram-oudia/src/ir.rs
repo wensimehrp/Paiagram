@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use std::num::ParseIntError;
 use std::str::FromStr;
 

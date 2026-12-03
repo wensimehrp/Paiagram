@@ -1,11 +1,12 @@
+// SPDX-License-Identifier: MPL-2.0
 use std::num::ParseIntError;
 use std::str::FromStr;
 
 use thiserror::Error;
 
 use crate::Time;
-use crate::ir::{ParseIrError, ParseIrErrorKind};
 use crate::ast::Ast;
+use crate::ir::{ParseIrError, ParseIrErrorKind};
 use crate::time::ParseTimeError;
 
 /// Color in RGBA
