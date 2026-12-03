@@ -1,5 +1,3 @@
-use logos::Span;
-
 use super::Result;
 use crate::new_ast::{Ast, Str};
 
@@ -53,7 +51,7 @@ pub enum IrFieldMode {
 macro_rules! ir {
     {
         // IRs are named. Some of them may carry a lifetime to borrow from the AST.
-        $IrName:ident<$ir_lifetime:lifetime>;
+        $IrName:ident$(<$ir_lifetime:lifetime>)?;
         $(
             // IRs have fields. Each field has the following:
             // - a name, `$field_name:ident`
@@ -67,14 +65,14 @@ macro_rules! ir {
         ),* $(,)?
     } => {
         #[derive(Clone, Debug, PartialEq)]
-        pub struct $IrName<$ir_lifetime> { $(
+        pub struct $IrName$(<$ir_lifetime>)? { $(
             pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
         )* }
 
-        impl<$ir_lifetime> TryFrom<&$ir_lifetime[Ast<$ir_lifetime>]> for $IrName<$ir_lifetime> {
+        impl$(<$ir_lifetime>)? TryFrom<&$($ir_lifetime)?[Ast$(<$ir_lifetime>)?]> for $IrName$(<$ir_lifetime>)? {
             type Error = ParseIrError;
             fn try_from(
-                ast: &$ir_lifetime[Ast<$ir_lifetime>],
+                ast: &$($ir_lifetime)?[Ast$(<$ir_lifetime>)?],
             ) -> std::result::Result<Self, Self::Error> {
                 $(
                     // Type check the arguments so they match each access_mode in AstAccessMode
