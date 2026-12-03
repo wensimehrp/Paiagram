@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use paiagram_oudia::{OuDiaIo, Root, parse_to_ast};
+// use paiagram_oudia::{OuDiaIo, Root, parse_to_ast};
 use wasm_bindgen::convert::FromWasmAbi;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -45,30 +45,33 @@ impl OutputFormat {
 }
 
 fn convert(input: &str, format: OutputFormat) -> Result<String, String> {
-    if input.trim().is_empty() {
-        return Err("Error: input is empty".into());
-    }
-
-    let ast = parse_to_ast(input).map_err(|err| format!("Error parsing oud/oud2 input:\n{err}"))?;
-
-    if matches!(format, OutputFormat::AstDebug) {
-        return Ok(format!("{ast:#?}"));
-    }
-
-    let ir =
-        Root::from_structure(ast.as_slice()).map_err(|err| format!("Error parsing AST:\n{err}"))?;
-
-    let result = match format {
-        OutputFormat::AstDebug => unreachable!(),
-        OutputFormat::Json => serde_json::to_string_pretty(&ir).map_err(|e| e.to_string()),
-        OutputFormat::Yaml => serde_yaml::to_string(&ir).map_err(|e| e.to_string()),
-        OutputFormat::Toml => toml::to_string_pretty(&ir).map_err(|e| e.to_string()),
-        OutputFormat::Ron => ron::ser::to_string_pretty(&ir, ron::ser::PrettyConfig::new())
-            .map_err(|e| e.to_string()),
-    };
-    result.map_err(|err| {
-        format!("Error serializing IR to {}:\n{err}", format.extension().to_ascii_uppercase())
-    })
+    return todo!();
+    // if input.trim().is_empty() {
+    //     return Err("Error: input is empty".into());
+    // }
+    //
+    // let ast = parse_to_ast(input).map_err(|err| format!("Error parsing oud/oud2
+    // input:\n{err}"))?;
+    //
+    // if matches!(format, OutputFormat::AstDebug) {
+    //     return Ok(format!("{ast:#?}"));
+    // }
+    //
+    // let ir =
+    //     Root::from_structure(ast.as_slice()).map_err(|err| format!("Error parsing
+    // AST:\n{err}"))?;
+    //
+    // let result = match format {
+    //     OutputFormat::AstDebug => unreachable!(),
+    //     OutputFormat::Json => serde_json::to_string_pretty(&ir).map_err(|e| e.to_string()),
+    //     OutputFormat::Yaml => serde_yaml::to_string(&ir).map_err(|e| e.to_string()),
+    //     OutputFormat::Toml => toml::to_string_pretty(&ir).map_err(|e| e.to_string()),
+    //     OutputFormat::Ron => ron::ser::to_string_pretty(&ir, ron::ser::PrettyConfig::new())
+    //         .map_err(|e| e.to_string()),
+    // };
+    // result.map_err(|err| {
+    //     format!("Error serializing IR to {}:\n{err}", format.extension().to_ascii_uppercase())
+    // })
 }
 
 /// Converts the stored input text and writes the result into the output pane.

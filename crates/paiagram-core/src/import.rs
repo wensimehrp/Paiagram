@@ -4,12 +4,12 @@
 use std::io;
 
 use crate::World;
-use crate::import::oudia::OudFileType;
+// use crate::import::oudia::OudFileType;
 use crate::time::TimetableDuration;
 use crate::units::time::TimetableTime;
 
 mod gtfs;
-mod oudia;
+// mod oudia;
 mod pyetgr;
 
 fn normalize_times<'a>(mut time_iter: impl Iterator<Item = &'a mut TimetableTime> + 'a) {
@@ -75,18 +75,21 @@ pub fn make_world(
         ImportType::Pyetgr => {
             pyetgr::parse_pyetgr(data).ok_or(Box::new(io::Error::other("Failed!")))
         }
-        ImportType::OuDia => oudia::parse_oudia(OudFileType::OuDia(data)),
-        ImportType::OuDiaSecond => {
-            oudia::parse_oudia(OudFileType::OuDiaSecond(&str::from_utf8(data)?))
-        }
+        // ImportType::OuDia => oudia::parse_oudia(OudFileType::OuDia(data)),
+        ImportType::OuDia => todo!(),
+        // ImportType::OuDiaSecond => {
+        //     oudia::parse_oudia(OudFileType::OuDiaSecond(&str::from_utf8(data)?))
+        // }
+        ImportType::OuDiaSecond => todo!(),
         ImportType::Gtfs => gtfs::parse_gtfs(data),
         ImportType::PaiagramPaia => {
             Ok(crate::SaveData::from_reader(data).map_err(io::Error::other)?.into_world())
         }
         ImportType::PaiagramRon => todo!(),
         #[cfg(debug_assertions)]
-        ImportType::BuiltinOud2 => oudia::parse_oudia(OudFileType::OuDiaSecond(include_str!(
-            "../../paiagram-oudia/test/sample.oud2"
-        ))),
+        // ImportType::BuiltinOud2 => oudia::parse_oudia(OudFileType::OuDiaSecond(include_str!(
+        //     "../../paiagram-oudia/test/sample.oud2"
+        // ))),
+        ImportType::BuiltinOud2 => todo!(),
     }
 }

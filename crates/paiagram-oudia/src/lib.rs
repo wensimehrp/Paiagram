@@ -2,7 +2,6 @@
 #![doc = include_str!("../README.md")]
 
 pub use ast::{SerializeToOud, Structure, parse_to_ast};
-pub use ir::*;
 #[doc(hidden)]
 pub use smallvec;
 pub use time::Time;
@@ -11,9 +10,9 @@ pub use timetable::{ServiceMode, TimetableEntry};
 mod ir_macros;
 
 pub mod ast;
-pub mod ir;
 pub mod new_ast;
 pub mod new_ir;
+pub mod new_timetable;
 pub mod operation;
 pub mod time;
 pub mod timetable;
@@ -90,56 +89,56 @@ macro_rules! pair {
     (@extend $items:ident $(,)?) => {};
 }
 
-/// Parse a UTF-8 encoded Oud2 string slice into a [`Root`] intermediate representation.
-pub fn parse_oud2_to_ir(input: &str) -> Result<Root, IrConversionError> {
-    let v = parse_to_ast(input).map_err(IrConversionError::from)?;
-    Root::from_structure(v.as_slice())
-}
+// /// Parse a UTF-8 encoded Oud2 string slice into a [`Root`] intermediate representation.
+// pub fn parse_oud2_to_ir(input: &str) -> Result<Root, IrConversionError> {
+//     let v = parse_to_ast(input).map_err(IrConversionError::from)?;
+//     Root::from_structure(v.as_slice())
+// }
 
-/// Parse a Shift-JIS encoded Oud slice into a [`Root`] intermediate representation.
-pub fn parse_oud_to_ir(input: &[u8]) -> Result<Root, IrConversionError> {
-    let (utf_8_input, _, _) = encoding_rs::SHIFT_JIS.decode(input);
-    let v = parse_to_ast(&utf_8_input).map_err(IrConversionError::from)?;
-    Root::from_structure(v.as_slice())
-}
+// /// Parse a Shift-JIS encoded Oud slice into a [`Root`] intermediate representation.
+// pub fn parse_oud_to_ir(input: &[u8]) -> Result<Root, IrConversionError> {
+//     let (utf_8_input, _, _) = encoding_rs::SHIFT_JIS.decode(input);
+//     let v = parse_to_ast(&utf_8_input).map_err(IrConversionError::from)?;
+//     Root::from_structure(v.as_slice())
+// }
 
-#[cfg(test)]
-mod test {
-    use std::path::PathBuf;
-
-    use super::*;
-    type E = Result<(), Box<dyn std::error::Error>>;
-
-    #[test]
-    fn parse_all_files_to_ir() -> E {
-        let _ = env_logger::try_init();
-        let mut dir_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        dir_path.push("test");
-        let entries = std::fs::read_dir(dir_path)?;
-        for entry in entries {
-            let path = entry?.path();
-            if path.is_file() {
-                let ext = path.extension().and_then(|s| s.to_str());
-                match ext {
-                    Some("oud") => {
-                        let content = std::fs::read(&path)?;
-                        parse_oud_to_ir(&content)?;
-                    }
-                    Some("oud2") => {
-                        let content = std::fs::read_to_string(&path)?;
-                        parse_oud2_to_ir(&content)?;
-                    }
-                    // Ignore everything else
-                    _ => continue,
-                }
-            }
-        }
-        Ok(())
-    }
-}
-
-pub trait OuDiaIo: Sized {
-    const OUDIA_KEY: &'static str;
-    fn from_structure(input: &[ast::Structure<'_>]) -> Result<Self, IrConversionError>;
-    fn to_structure(&self) -> ast::Structure<'static>;
-}
+// #[cfg(test)]
+// mod test {
+//     use std::path::PathBuf;
+//
+//     use super::*;
+//     type E = Result<(), Box<dyn std::error::Error>>;
+//
+//     #[test]
+//     fn parse_all_files_to_ir() -> E {
+//         let _ = env_logger::try_init();
+//         let mut dir_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+//         dir_path.push("test");
+//         let entries = std::fs::read_dir(dir_path)?;
+//         for entry in entries {
+//             let path = entry?.path();
+//             if path.is_file() {
+//                 let ext = path.extension().and_then(|s| s.to_str());
+//                 match ext {
+//                     Some("oud") => {
+//                         let content = std::fs::read(&path)?;
+//                         parse_oud_to_ir(&content)?;
+//                     }
+//                     Some("oud2") => {
+//                         let content = std::fs::read_to_string(&path)?;
+//                         parse_oud2_to_ir(&content)?;
+//                     }
+//                     // Ignore everything else
+//                     _ => continue,
+//                 }
+//             }
+//         }
+//         Ok(())
+//     }
+// }
+//
+// pub trait OuDiaIo: Sized {
+//     const OUDIA_KEY: &'static str;
+//     fn from_structure(input: &[ast::Structure<'_>]) -> Result<Self, IrConversionError>;
+//     fn to_structure(&self) -> ast::Structure<'static>;
+// }

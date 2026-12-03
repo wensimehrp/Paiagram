@@ -24,7 +24,8 @@ use log::info;
 use paiagram_core::RouteKey;
 use paiagram_core::import::{ImportMode, ImportType};
 use paiagram_core::time::TimetableTime;
-use paiagram_export::{ExportGtfs, ExportOuDia};
+// use paiagram_export::{ExportGtfs, ExportOuDia};
+use paiagram_export::ExportGtfs;
 use paiagram_rw::ExportObject;
 use rfd::AsyncFileDialog;
 use tiles::{UiTile, for_all_tiles};
@@ -136,14 +137,14 @@ pub fn show_ui(
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Export .oud").clicked() {
-                    ExportOuDia {
-                        world: app.world().clone(),
-                        route: RouteKey::new(),
-                        is_oudia_second: false,
-                    }
-                    .write_via_interface(app.file_write_tx.clone());
-                }
+                // if ui.button("Export .oud").clicked() {
+                //     ExportOuDia {
+                //         world: app.world().clone(),
+                //         route: RouteKey::new(),
+                //         is_oudia_second: false,
+                //     }
+                //     .write_via_interface(app.file_write_tx.clone());
+                // }
                 if ui.button("Export GTFS").clicked() {
                     ExportGtfs { world: app.world().clone() }
                         .write_via_interface(app.file_write_tx.clone());
