@@ -1,5 +1,5 @@
 use super::Result;
-use crate::new_ast::{Ast, Str};
+use crate::ast::{Ast, Str};
 
 /// How to access the AST to generate the value of type `T`. This enum is only for type checking,
 /// and will not be compiled into the final crate.
@@ -10,11 +10,11 @@ use crate::new_ast::{Ast, Str};
 ///
 /// The types will be determined using the macro [`ir`] defined in this crate.
 #[allow(dead_code)]
-pub enum AstAccessMode<'ast, T> {
+pub enum AstAccessMode<'ast, 'src, T> {
     /// Access all [`Ast::Pair`]s with key defined in the first field, then parse it.
-    Pair(&'static str, fn(&'ast [Str<'ast>]) -> Result<T>),
+    Pair(&'static str, fn(&'ast [Str<'src>]) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then parse it.
-    Object(&'static str, fn(&'ast [Ast<'ast>]) -> Result<T>),
+    Object(&'static str, fn(&'ast [Ast<'src>]) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then filter
     /// all objects with key defined in the second field.
     /// ```text
@@ -30,9 +30,9 @@ pub enum AstAccessMode<'ast, T> {
     /// ```
     /// `ObjectObject("foo", "bar", ..)` would extract all `bar` Objects, but not the last bar,
     /// since it is a Pair, not an object.
-    ObjectObject(&'static [&'static str], fn(&'ast [Ast<'ast>]) -> Result<T>),
+    ObjectObject(&'static [&'static str], fn(&'ast [Ast<'src>]) -> Result<T>),
     /// Custom parse rule. Produce a value given the current AST.
-    Custom(fn(&'ast [Ast<'ast>]) -> Result<T>),
+    Custom(fn(&'ast [Ast<'src>]) -> Result<T>),
 }
 
 /// How each field is stored in the IR.
@@ -51,7 +51,7 @@ pub enum IrFieldMode {
 macro_rules! ir {
     {
         // IRs are named. Some of them may carry a lifetime to borrow from the AST.
-        $IrName:ident$(<$ir_lifetime:lifetime>)?;
+        $IrName:ident<$src_lifetime:lifetime>;
         $(
             // IRs have fields. Each field has the following:
             // - a name, `$field_name:ident`
@@ -65,18 +65,19 @@ macro_rules! ir {
         ),* $(,)?
     } => {
         #[derive(Clone, Debug, PartialEq)]
-        pub struct $IrName$(<$ir_lifetime>)? { $(
+        pub struct $IrName<$src_lifetime> { $(
             pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
         )* }
 
-        impl$(<$ir_lifetime>)? TryFrom<&$($ir_lifetime)?[Ast$(<$ir_lifetime>)?]> for $IrName$(<$ir_lifetime>)? {
+        impl<'ast, $src_lifetime: 'ast> TryFrom<&'ast [Ast<$src_lifetime>]> for $IrName<$src_lifetime> {
             type Error = ParseIrError;
             fn try_from(
-                ast: &$($ir_lifetime)?[Ast$(<$ir_lifetime>)?],
+                ast: &'ast [Ast<$src_lifetime>],
             ) -> std::result::Result<Self, Self::Error> {
                 $(
                     // Type check the arguments so they match each access_mode in AstAccessMode
-                    let _: AstAccessMode<$FieldTy> = AstAccessMode::$access_mode($($args)*);
+                    let _: AstAccessMode<'ast, $src_lifetime, $FieldTy>
+                        = AstAccessMode::$access_mode($($args)*);
                     // check the access_modes are valid
                     let _: IrFieldMode = IrFieldMode::$FieldWrapper;
                     // Make sure there's no accident bindings
@@ -93,14 +94,14 @@ macro_rules! ir {
         }
 
         // TODO: make serialization functions
-        // impl<$ir_lifetime> $IrName<$ir_lifetime> {
+        // impl<$src_lifetime> $IrName<$src_lifetime> {
         //     // Serializes the current IR to AST
         //     pub fn to_ast(&'_ self) -> Vec<Ast<'_>> {
         //         Vec::new()
         //     }
         // }
         //
-        // impl<$ir_lifetime> $crate::new_ast::SerializeToOud for $IrName<$ir_lifetime> {
+        // impl<$src_lifetime> $crate::new_ast::SerializeToOud for $IrName<$src_lifetime> {
         //     fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
         //         self.to_ast().serialize_oud_to(buf)
         //     }
@@ -133,7 +134,7 @@ macro_rules! ir {
         $node:ident $name:ident;
         $FieldWrapper:ident ObjectObject(&[$first_key:expr $(, $key:expr)* $(,)?], $func:expr)) => {
         if let Ast::Object(key, span, val) = $node && key == $first_key {
-            use $crate::new_ast::QueryOud;
+            use $crate::ast::QueryOud;
             for (_, val) in val$(.query_all($key))*.filter_map(Ast::object) {
                 ir!(@if_arm_inner span.clone(), val.as_ref(), $name; $FieldWrapper $func);
             }

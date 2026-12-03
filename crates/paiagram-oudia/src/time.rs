@@ -42,16 +42,15 @@ impl std::str::FromStr for Time {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let len = s.len();
         let num: u32 = s.parse()?;
-        let time = match len {
+        match len {
             3 | 4 | 5 | 6 => {
                 let s = num % 100;
                 let m = num / 100 % 100;
                 let h = num / 100 / 100 % 100;
-                Time::from_hms(h as i32, m as i32, s as i32)
+                Ok(Time::from_hms(h as i32, m as i32, s as i32))
             }
-            len => return Err(ParseTimeError::InvalidLength(len)),
-        };
-        Ok(time)
+            len => Err(ParseTimeError::InvalidLength(len)),
+        }
     }
 }
 
@@ -62,9 +61,6 @@ impl Time {
     pub const fn from_hms(hour: i32, minute: i32, second: i32) -> Self {
         Self(hour * 3600 + minute * 60 + second)
     }
-}
-
-impl Time {
     pub fn hour(self) -> i32 {
         self.0 / 3600
     }
@@ -76,45 +72,5 @@ impl Time {
     }
     pub fn seconds(self) -> i32 {
         self.0
-    }
-}
-
-impl Time {
-    #[deprecated]
-    pub fn to_oud_string(self) -> String {
-        let s = self.second();
-        if s == 0 {
-            format!("{}{:02}", self.hour(), self.minute())
-        } else {
-            format!("{}{:02}{:02}", self.hour(), self.minute(), s)
-        }
-    }
-    #[deprecated]
-    pub fn from_oud_str(s: &str) -> Result<Self, ParseIntError> {
-        match s.len() {
-            3 => {
-                let h = s[0..1].parse::<i32>()?;
-                let m = s[1..3].parse::<i32>()?;
-                Ok(Time(h * 3600 + m * 60))
-            }
-            4 => {
-                let h = s[0..2].parse::<i32>()?;
-                let m = s[2..4].parse::<i32>()?;
-                Ok(Time(h * 3600 + m * 60))
-            }
-            5 => {
-                let h = s[0..1].parse::<i32>()?;
-                let m = s[1..3].parse::<i32>()?;
-                let sec = s[3..5].parse::<i32>()?;
-                Ok(Time(h * 3600 + m * 60 + sec))
-            }
-            6 => {
-                let h = s[0..2].parse::<i32>()?;
-                let m = s[2..4].parse::<i32>()?;
-                let sec = s[4..6].parse::<i32>()?;
-                Ok(Time(h * 3600 + m * 60 + sec))
-            }
-            _ => "invalid".parse::<i32>().map(Time),
-        }
     }
 }

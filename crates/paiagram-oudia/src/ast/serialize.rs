@@ -1,8 +1,8 @@
 use std::io;
 
-use super::{Ast, ObjectBody};
+use super::Ast;
 
-/// Serialize [`ObjectBody`] or [`Ast`].
+/// Serialize [`super::ObjectBody`] or [`Ast`].
 pub trait SerializeToOud {
     /// Serialize the content given the buffer.
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()>;
