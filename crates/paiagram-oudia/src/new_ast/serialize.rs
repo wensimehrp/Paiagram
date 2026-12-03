@@ -50,9 +50,9 @@ impl<'a> SerializeToOud for Ast<'a> {
     }
 }
 
-impl<'a> SerializeToOud for ObjectBody<'a> {
+impl<'a> SerializeToOud for [Ast<'a>] {
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
-        for v in &self.0 {
+        for v in self.iter() {
             SerializeToOud::serialize_oud_to(v, buf)?;
         }
         Ok(())

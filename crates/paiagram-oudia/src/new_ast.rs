@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+//! AST lexing, parsing, constructing, and inspecting.
 use std::borrow::Cow;
 
 pub use iter::QueryOud;
@@ -7,13 +9,15 @@ use smallvec2::SmallVec;
 mod iter;
 mod serialize;
 
+pub(crate) type Str<'a> = Cow<'a, str>;
+
 /// The AST in OuDia/OuDiaSecond save format.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ast<'a> {
     /// A simple key-values pair.
-    Pair(Cow<'a, str>, SmallVec<Cow<'a, str>, 1>),
-    /// A node that contains multiple AST nodes. Name inspiried by JavaScript.
-    Object(Cow<'a, str>, ObjectBody<'a>),
+    Pair(Str<'a>, SmallVec<Str<'a>, 1>),
+    /// A node that contains multiple AST nodes. Name inspired by JavaScript.
+    Object(Str<'a>, ObjectBody<'a>),
 }
 
 impl<'a> Ast<'a> {
@@ -25,18 +29,42 @@ impl<'a> Ast<'a> {
     }
     /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Pair`];
     /// None if the node is a [`Ast::Object`].
-    pub fn pair(&self) -> Option<(&Cow<'a, str>, &SmallVec<Cow<'a, str>, 1>)> {
+    pub fn pair(&self) -> Option<(&Str<'a>, &SmallVec<Str<'a>, 1>)> {
         if let Self::Pair(k, v) = &self { Some((k, v)) } else { None }
     }
     /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Object`];
     /// None if the node is a [`Ast::Pair`].
-    pub fn object(&self) -> Option<(&Cow<'a, str>, &ObjectBody<'a>)> {
+    pub fn object(&self) -> Option<(&Str<'a>, &ObjectBody<'a>)> {
         if let Self::Object(k, v) = &self { Some((k, v)) } else { None }
+    }
+    /// Creates an owned version of the AST
+    pub fn to_owned(&self) -> Ast<'static> {
+        match self {
+            Ast::Pair(key, val) => Ast::Pair(
+                Cow::Owned(key.to_string()),
+                val.iter().map(ToString::to_string).map(Cow::Owned).collect(),
+            ),
+            Ast::Object(key, val) => Ast::Object(Cow::Owned(key.to_string()), val.to_owned()),
+        }
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ObjectBody<'a>(Vec<Ast<'a>>);
+pub struct ObjectBody<'a>(pub Vec<Ast<'a>>);
+
+impl<'a> ObjectBody<'a> {
+    /// Creates an owned version of the AST
+    pub fn to_owned(&self) -> ObjectBody<'static> {
+        ObjectBody(self.0.iter().map(Ast::to_owned).collect())
+    }
+}
+
+impl<'a> std::ops::Deref for ObjectBody<'a> {
+    type Target = Vec<Ast<'a>>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 /// Tokens used in OuDia/OuDiaSecond
 #[derive(Logos, Debug, PartialEq)]
@@ -62,10 +90,10 @@ enum AstToken<'a> {
 
 #[derive(Debug, Clone)]
 pub struct AstParseError<'a> {
-    msg: String,
-    span: Span,
-    line: usize,
-    span_txt: &'a str,
+    pub msg: String,
+    pub span: Span,
+    pub line: usize,
+    pub span_txt: &'a str,
 }
 
 /// Parse contents in a [`Ast::Object`] or the file root.
@@ -97,7 +125,7 @@ fn parse_object_content<'source>(
         }
     }
     if is_root {
-        // run out of tokens. Should be valid
+        // Run out of tokens. Should be valid
         Ok(acc)
     } else {
         // Not root and no tokens left
