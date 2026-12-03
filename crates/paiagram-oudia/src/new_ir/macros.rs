@@ -1,0 +1,171 @@
+use crate::new_ast::{Ast, Str};
+pub type Error = String;
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// How to access the AST to generate the value of type `T`. This enum is only for type checking,
+/// and will not be compiled into the final crate.
+///
+/// AstAccessMode accepts a generic `T`, but T isn't directly the type
+/// inside the IR `U`. If type `U` is `Vec<V>` or `Option<V>`, `T` will be the
+/// type defined inside the outer wrapper, i.e. `V`.
+///
+/// The types will be determined using the macro [`ir`] defined in this crate.
+#[allow(dead_code)]
+pub enum AstAccessMode<'a, T> {
+    /// Access all [`Ast::Pair`]s with key defined in the first field, then parse it.
+    Pair(&'static str, fn(&'a [Str<'a>]) -> Result<T>),
+    /// Access all [`Ast::Object`]s with key defined in the first field, then parse it.
+    Object(&'static str, fn(&'a [Ast<'a>]) -> Result<T>),
+    /// Access all [`Ast::Object`]s with key defined in the first field, then filter
+    /// all objects with key defined in the second field.
+    /// ```text
+    /// foo.
+    /// bar.
+    /// baz=1
+    /// .
+    /// bar.
+    /// baz=1
+    /// .
+    /// .
+    /// baz=2
+    /// ```
+    /// `ObjectObject("foo", "bar", ..)` would extract all `bar` Objects, but not the last bar,
+    /// since it is a Pair, not an object.
+    ObjectObject(&'static [&'static str], fn(&'a [Ast<'a>]) -> Result<T>),
+    /// Custom parse rule. Produce a value given the current AST.
+    Custom(fn(&'a [Ast<'a>]) -> Result<T>),
+}
+
+/// How each field is stored in the IR.
+#[allow(dead_code)]
+pub enum IrFieldMode {
+    /// There're multiple occurrences of the value in the AST, so wrap the value in [`Vec`]
+    Vec,
+    /// Optional. Value would be wrapped in an [`Option`].
+    Option,
+    /// Identity; stored as-is. Yields an error if value doesn't exist when parsing.
+    Ident,
+}
+
+/// Defines an IR chunk
+#[macro_export]
+macro_rules! ir {
+    {
+        // IRs are named. Some of them may carry a lifetime to borrow from the AST.
+        $IrName:ident$(<$ir_lifetime:lifetime>)?;
+        $(
+            // IRs have fields. Each field has the following:
+            // - a name, `$field_name:ident`
+            // - a type, `$FieldTy:ty`
+            // - a rule for parsing the field, `$access_mode:ident ( $($args:tt)* )`
+            // Depending on how the rule is defined, we initialize the parsing procedure differently
+            // in the macro.
+            $field_name:ident:
+                $FieldWrapper:ident($FieldTy:ty) =>
+                $access_mode:ident ( $($args:tt)* )
+        ),* $(,)?
+    } => {
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct $IrName$(<$ir_lifetime>)? { $(
+            pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
+        )* }
+
+        impl$(<$ir_lifetime>)? TryFrom<&$( $ir_lifetime )?[Ast$(<$ir_lifetime>)?]> for $IrName$(<$ir_lifetime>)? {
+            type Error = $crate::new_ir::macros::Error;
+            fn try_from(
+                ast: &$( $ir_lifetime )?[Ast$(<$ir_lifetime>)?],
+            ) -> std::result::Result<Self, Self::Error> {
+                $(
+                    // Type check the arguments so they match each access_mode in AstAccessMode
+                    let _: $crate::new_ir::macros::AstAccessMode<$FieldTy>
+                        = $crate::new_ir::macros::AstAccessMode::$access_mode($($args)*);
+                    // check the access_modes are valid
+                    let _: $crate::new_ir::macros::IrFieldMode
+                        = $crate::new_ir::macros::IrFieldMode::$FieldWrapper;
+                    // Make sure there's no accident bindings
+                    ir!(@custom_must_be_identity $FieldWrapper $access_mode);
+                    // Initialize the variable to be used in the loop.
+                    ir!(@init_var $field_name $FieldWrapper($FieldTy) $access_mode($($args)*) ast);
+                )*
+                for node in ast { $(
+                    ir!(@if_arm node $field_name; $FieldWrapper $access_mode($($args)*));
+                )* }
+                $(ir!(@finalize_var $IrName $field_name $FieldWrapper $access_mode);)*
+                Ok(Self {$($field_name,)*})
+            }
+        }
+
+        // TODO: make serialization functions
+        // impl$(<$ir_lifetime>)? $IrName$(<$ir_lifetime>)? {
+        //     // Serializes the current IR to AST
+        //     pub fn to_ast(&'_ self) -> Vec<Ast<'_>> {
+        //         Vec::new()
+        //     }
+        // }
+        //
+        // impl$(<$ir_lifetime>)? $crate::new_ast::SerializeToOud for $IrName$(<$ir_lifetime>)? {
+        //     fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        //         self.to_ast().serialize_oud_to(buf)
+        //     }
+        // }
+    };
+
+    // Check if Custom is accidentally paired with anything other than Ident
+    (@custom_must_be_identity Ident Custom) => {};
+    (@custom_must_be_identity $FieldWrapper:ident Custom) => {
+        compile_error!("The `Custom` access mode access_mode can only be paired with `Ident`")
+    };
+    (@custom_must_be_identity $FieldWrapper:ident $access_mode:ident) => {};
+
+    // Check each field's wrapper
+    (@make_field_ty Ident($FieldTy:ty))               => { $FieldTy };
+    (@make_field_ty $FieldWrapper:ident($FieldTy:ty)) => { $FieldWrapper<$FieldTy> };
+
+    // Initialize the variables used in `from_ast_slice`
+    (@init_var $name:ident Ident($_:ty) Custom($fn:expr) $ast:expr) => { let $name = $fn($ast)?;};
+    (@init_var $name:ident Ident($Ty:ty) $($_:tt)*)  => { let mut $name = Option::<$Ty>::None; };
+    (@init_var $name:ident Vec($Ty:ty) $($_:tt)*)    => { let mut $name = Vec::<$Ty>::new(); };
+    (@init_var $name:ident Option($Ty:ty) $($_:tt)*) => { let mut $name = Option::<$Ty>::None; };
+
+    // if arms
+    (@if_arm $node:ident $name:ident; Ident Custom($func:expr)) => {};
+    (@if_arm // ObjectObject
+        $node:ident $name:ident;
+        $FieldWrapper:ident ObjectObject(&[$first_key:expr $(, $key:expr)* $(,)?], $func:expr)) => {
+        if let Ast::Object(key, val) = $node && key == $first_key {
+            use $crate::new_ast::QueryOud;
+            for (_, val) in val$(.query_all($key))*.filter_map(Ast::object) {
+                ir!(@if_arm_inner val.as_ref(), $name; $FieldWrapper $func);
+            }
+            continue;
+        }
+    };
+    (@if_arm // normal case
+        $node:ident $name:ident;
+        $FieldWrapper:ident $access_mode:ident($key:expr, $func:expr)) => {
+        if let Ast::$access_mode(key, val) = $node && key == $key {
+            ir!(@if_arm_inner val.as_ref(), $name; $FieldWrapper $func);
+            continue;
+        }
+    };
+    (@if_arm_inner $val:expr, $name:ident; Vec $func:expr) => {
+        $name.push($func($val)?);
+    };
+    (@if_arm_inner $val:expr, $name:ident; $OptionOrIdent:ident $func:expr) => {
+        $name = Some($func($val)?);
+    };
+
+    // finalize the variables
+    (@finalize_var $IrName:ident $name:ident Ident Custom)    => {}; // do nothing
+    (@finalize_var $IrName:ident $name:ident Ident $_:ident)  => { let $name = $name.ok_or(concat!(
+        "Missing field `",
+        stringify!($name),
+        "` while parsing IR structure `",
+        stringify!($IrName),
+        "`."
+    ))?; };
+    (@finalize_var $IrName:ident $name:ident Vec $_:ident)    => {}; // do nothing
+    (@finalize_var $IrName:ident $name:ident Option $_:ident) => {}; // do nothing
+}
+
+pub use ir;
