@@ -82,7 +82,6 @@ paiagram-export.path = "crates/paiagram-export"
 paiagram-extensions.path = "crates/paiagram-extensions"
 paiagram-i18n.path = "crates/paiagram-i18n/"
 paiagram-oudia.path = "crates/paiagram-oudia"
-paiagram-oudia-macros.path = "crates/paiagram-oudia-macros"
 paiagram-rw.path = "crates/paiagram-rw"
 paiagram-selection.path = "crates/paiagram-selection"
 # https://github.com/Amanieu/parking_lot/blob/85827ffa2ffb0b60d416e2e2a091f36b0e8e5a91/README.md?plain=1#L72-L86
