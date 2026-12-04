@@ -15,6 +15,12 @@ pub trait SerializeToOud {
         self.serialize_oud_to(&mut buf)?;
         String::from_utf8(buf).map_err(io::Error::other)
     }
+    /// Serialize the content to a Shift-JIS encoded [`Vec<u8>`] vector.
+    fn to_shift_jis_string(&self) -> io::Result<Vec<u8>> {
+        let s = self.to_oud_string()?;
+        let (s, ..) = encoding_rs::SHIFT_JIS.encode(&s);
+        Ok(s.to_vec())
+    }
 }
 
 impl<'a> SerializeToOud for Ast<'a> {
