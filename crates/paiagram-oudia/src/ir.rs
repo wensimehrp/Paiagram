@@ -1,92 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
-use std::num::ParseIntError;
+
 use std::str::FromStr;
 
 use crate::ast::{Ast, Str};
-use crate::timetable::{
-    Color, Direction, ParseDirectionError, ParseServiceModeError, ParseTimetableEntryError,
-    ServiceMode, TimetableEntry, parse_timetable_entries,
-};
+use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, parse_timetable_entries};
 
-mod macros;
+pub(crate) mod error;
+pub(crate) mod macros;
 use either::Either;
-use logos::{Source, Span};
-use macros::{AstAccessMode, IrFieldMode, ir};
-use thiserror::Error;
-
-#[derive(Error, Debug)]
-#[error(
-    "Failed to parse `{}.{}`: {source}",
-    ir_struct.unwrap_or("UNKNOWN"),
-    field.unwrap_or("UNKNOWN")
-)]
-pub struct ParseIrError {
-    pub ir_struct: Option<&'static str>,
-    pub field: Option<&'static str>,
-    pub span: Option<Span>,
-    pub source: ParseIrErrorKind,
-}
-
-impl ParseIrError {
-    /// Populate missing data as we propagate the error.
-    pub(crate) fn populate<T>(self, field: &'static str, span: Option<Span>) -> Self {
-        Self {
-            ir_struct: self.ir_struct.or(Some(std::any::type_name::<T>())),
-            field: self.field.or(Some(field)),
-            span: self.span.or(span),
-            source: self.source,
-        }
-    }
-    /// Display the error
-    pub fn display<'src, 'err>(&'err self, src: &'src str) -> ParseIrErrorDisplay<'src, 'err> {
-        ParseIrErrorDisplay { src, err: &self }
-    }
-}
-
-/// Struct for displaying [`ParseIrError`].
-pub struct ParseIrErrorDisplay<'src, 'err> {
-    pub(crate) src: &'src str,
-    pub(crate) err: &'err ParseIrError,
-}
-
-impl<'src, 'err> std::fmt::Display for ParseIrErrorDisplay<'src, 'err> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(span) = self.err.span.clone()
-            && let Some(slice) = self.src.slice(span.clone())
-        {
-            let line = self.src[..span.start].matches('\n').count() + 1;
-            writeln!(f, "Error: {}\nOn line {line} in input:\n{slice}", self.err)
-        } else {
-            writeln!(f, "Error: {}", self.err)
-        }
-    }
-}
-
-#[derive(Error, Debug)]
-pub enum ParseIrErrorKind {
-    #[error("Failed to parse service mode: {0}")]
-    ParseServiceModeError(#[from] ParseServiceModeError),
-    #[error("Field is missing")]
-    MissingField,
-    #[error("The field exists, but it is missing data")]
-    MissingData,
-    #[error("Failed to parse integer: {0}")]
-    ParseIntError(#[from] ParseIntError),
-    #[error("Failed to parse timetable entry: {0}")]
-    ParseTimetableEntryError(#[from] ParseTimetableEntryError),
-    #[error("Failed to parse direction: {0}")]
-    ParseDirectionError(#[from] ParseDirectionError),
-    #[error("Failed to parse AST: {0}")] // TODO: do not discard the error
-    ParseAstError(String),
-}
-
-impl From<ParseIrErrorKind> for ParseIrError {
-    fn from(source: ParseIrErrorKind) -> Self {
-        Self { ir_struct: None, field: None, span: None, source }
-    }
-}
-
-pub type Result<T> = std::result::Result<T, ParseIrError>;
+pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
+use macros::{AstAccessMode, IrFieldMode, ir, ir_enum};
 
 /// Extract the first string slice
 fn first_str<'a>(strs: &[Str<'a>]) -> Result<Str<'a>> {
@@ -103,11 +26,16 @@ where
     s.parse::<T>().map_err(Into::into).map_err(Into::into)
 }
 
+/// Extract the first string and parse it as a boolean. Treats any nonzero values as true.
+fn first_bool(strs: &[Str]) -> Result<bool> {
+    Ok(first_str(strs).map_or(false, |s| s != "0"))
+}
+
 ir! {
     Root<'a>;
     file_type: Ident(Str<'a>)   => Pair("FileType", first_str),
-    comment:   Option(Str<'a>)  => Pair("FileTypeAppComment", first_str),
     route:     Ident(Route<'a>) => Object("Rosen", Route::try_from),
+    comment:   Option(Str<'a>)  => Pair("FileTypeAppComment", first_str),
 }
 
 ir! {
@@ -116,24 +44,55 @@ ir! {
     stations:        Vec(Station<'a>)      => Object("Eki", Station::try_from),
     service_classes: Vec(ServiceClass<'a>) => Object("Ressyasyubetsu", ServiceClass::try_from),
     diagrams:        Vec(Diagram<'a>)      => Object("Dia", Diagram::try_from),
+    comment:         Option(Str<'a>)       => Pair("Comment", first_str),
+}
+
+ir_enum! {
+    StationSize;
+    Normal => "Ekikibo_Ippan",
+    Major  => "Ekikibo_Syuyou",
+}
+
+ir_enum! {
+    StationTimetableMode;
+    DepOnly        => "Jikokukeisiki_Hatsu",
+    DepAndArr      => "Jikokukeisiki_Hatsuchaku",
+    OutboundArr    => "Jikokukeisiki_KudariChaku",
+    InboundArr     => "Jikokukeisiki_NoboriChaku",
+    OutboundDepArr => "Jikokukeisiki_KudariHatsuchaku",
+    InboundDepArr  => "Jikokukeisiki_NoboriHatsuchaku",
 }
 
 ir! {
     Station<'a>;
-    name: Ident(Str<'a>) => Pair("Ekimei", first_str),
+    name:           Ident(Str<'a>)              => Pair("Ekimei", first_str),
+    scale:          Ident(StationSize)          => Pair("Ekikibo", first_str_parse),
+    timetable_mode: Ident(StationTimetableMode) => Pair("Ekijikokukeisiki", first_str_parse),
+}
+
+ir_enum! {
+    DiagramLineStyle;
+    Solid    => "SenStyle_Jissen",
+    Dashed   => "SenStyle_Hasen",
+    Dotted   => "SenStyle_Tensen",
+    DashDot => "SenStyle_Ittensasen",
 }
 
 ir! {
     ServiceClass<'a>;
-    name:               Ident(Str<'a>) => Pair("Syubetsumei", first_str),
-    diagram_line_color: Ident(Color)   => Pair("DiagramSenColor", first_str_parse::<Color>),
+    name:                 Ident(Str<'a>)          => Pair("Syubetsumei", first_str),
+    short_name:           Option(Str<'a>)         => Pair("Ryakusyou", first_str),
+    timetable_text_color: Ident(Color)            => Pair("JikokuhyouMojiColor", first_str_parse),
+    diagram_line_color:   Ident(Color)            => Pair("DiagramSenColor", first_str_parse),
+    diagram_line_style:   Ident(DiagramLineStyle) => Pair("DiagramSenStyle", first_str_parse),
+    is_hidden:            Default(bool, || false) => Pair("Hidden", first_bool)
 }
 
 ir! {
     Diagram<'a>;
     name:           Ident(Str<'a>) => Pair("DiaName", first_str),
-    outbound_trips: Vec(Trip<'a>)  => ObjectObject(&["Kudari", "Ressya"], Trip::try_from),
-    inbound_trips:  Vec(Trip<'a>)  => ObjectObject(&["Nobori", "Ressya"], Trip::try_from),
+    outbound_trips: Vec(Trip<'a>)  => ObjectHierarchy(&["Kudari", "Ressya"], Trip::try_from),
+    inbound_trips:  Vec(Trip<'a>)  => ObjectHierarchy(&["Nobori", "Ressya"], Trip::try_from),
 }
 
 impl<'dia> Diagram<'dia> {
@@ -172,9 +131,12 @@ impl<'dia> Diagram<'dia> {
 
 ir! {
     Trip<'a>;
-    name:      Option(Str<'a>)            => Pair("Ressyabangou", first_str),
-    direction: Ident(Direction)           => Pair("Houkou", first_str_parse::<Direction>),
-    service_class_index: Option(usize)    => Pair("Syubetsu", first_str_parse::<usize>),
+    direction: Ident(Direction)           => Pair("Houkou", first_str_parse),
+    call_sign: Option(Str<'a>)            => Pair("Ressyabangou", first_str),
+    series:    Option(Str<'a>)            => Pair("Ressyamei", first_str),
+    series_num: Option(Str<'a>)           => Pair("Gousuu", first_str),
+    service_class_index: Option(usize)    => Pair("Syubetsu", first_str_parse),
+    comment:   Option(Str<'a>)            => Pair("Bikou", first_str),
     timetable: Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
 }
 
@@ -188,7 +150,8 @@ mod test {
         let ast = ObjectBody::try_from(f).unwrap();
         match Root::try_from(ast.as_slice()) {
             Ok(root) => {
-                dbg!(root);
+                // dbg!(root);
+                dbg!(root.route.stations);
             }
             Err(e) => panic!("{}", e.display(f)),
         }

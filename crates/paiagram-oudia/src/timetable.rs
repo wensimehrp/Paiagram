@@ -6,6 +6,7 @@ use thiserror::Error;
 
 use crate::Time;
 use crate::ast::Ast;
+use crate::ir::macros::ir_enum;
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 use crate::time::ParseTimeError;
 
@@ -24,28 +25,10 @@ impl FromStr for Color {
     }
 }
 
-/// Direction of the trip
-#[derive(Clone, Debug, PartialEq)]
-pub enum Direction {
-    Outbound,
-    Inbound,
-}
-
-#[derive(Error, Debug)]
-pub enum ParseDirectionError {
-    #[error("Expected `Kudari` or `Nobori`, got {0}")]
-    InvalidString(String),
-}
-
-impl FromStr for Direction {
-    type Err = ParseDirectionError;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "Kudari" => Ok(Direction::Outbound),
-            "Nobori" => Ok(Direction::Inbound),
-            _ => Err(ParseDirectionError::InvalidString(s.to_string())),
-        }
-    }
+ir_enum! {
+    Direction;
+    Outbound => "Kudari",
+    Inbound  => "Nobori",
 }
 
 /// Service mode of each entry

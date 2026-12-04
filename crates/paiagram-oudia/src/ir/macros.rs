@@ -29,22 +29,24 @@ pub enum AstAccessMode<'ast, 'src, T> {
     /// .
     /// baz=2
     /// ```
-    /// `ObjectObject("foo", "bar", ..)` would extract all `bar` Objects, but not the last bar,
-    /// since it is a Pair, not an object.
-    ObjectObject(&'static [&'static str], fn(&'ast [Ast<'src>]) -> Result<T>),
+    /// `ObjectHierarchy(["foo", "bar"], fn(..))` would extract all `bar` Objects, but not the last
+    /// bar, since it is a Pair, not an object.
+    ObjectHierarchy(&'static [&'static str], fn(&'ast [Ast<'src>]) -> Result<T>),
     /// Custom parse rule. Produce a value given the current AST.
     Custom(fn(&'ast [Ast<'src>]) -> Result<T>),
 }
 
 /// How each field is stored in the IR.
 #[allow(dead_code)]
-pub enum IrFieldMode {
+pub enum IrFieldMode<T> {
     /// There're multiple occurrences of the value in the AST, so wrap the value in [`Vec`]
     Vec,
     /// Optional. Value would be wrapped in an [`Option`].
     Option,
-    /// Identity; stored as-is. Yields an error if value doesn't exist when parsing.
+    /// Identity. Stored as-is. Yields an error if value doesn't exist when parsing.
     Ident,
+    /// Default. If the value is not present, store the default value.
+    Default(fn() -> T),
 }
 
 /// Defines an intermediate representation (IR) chunk.
@@ -61,7 +63,7 @@ macro_rules! ir {
             // Depending on how the rule is defined, we initialize the parsing procedure differently
             // in the macro.
             $field_name:ident:
-                $FieldWrapper:ident($FieldTy:ty) =>
+                $FieldWrapper:ident($FieldTy:ty $(, $field_init:expr)?) =>
                 $access_mode:ident ( $($args:tt)* )
         ),* $(,)?
     } => {
@@ -80,7 +82,7 @@ macro_rules! ir {
                     let _: AstAccessMode<'ast, $src_lifetime, $FieldTy>
                         = AstAccessMode::$access_mode($($args)*);
                     // check the access_modes are valid
-                    let _: IrFieldMode = IrFieldMode::$FieldWrapper;
+                    let _: IrFieldMode<$FieldTy> = IrFieldMode::$FieldWrapper$(($field_init))?;
                     // Make sure there's no accident bindings
                     ir!(@custom_must_be_identity $FieldWrapper $access_mode);
                     // Initialize the variable to be used in the loop.
@@ -89,7 +91,7 @@ macro_rules! ir {
                 for node in ast { $(
                     ir!(@if_arm node $field_name; $FieldWrapper $access_mode($($args)*));
                 )* }
-                $(ir!(@finalize_var $field_name $FieldWrapper $access_mode);)*
+                $(ir!(@finalize_var $field_name $FieldWrapper $access_mode $($field_init)?);)*
                 Ok(Self {$($field_name,)*})
             }
         }
@@ -118,6 +120,7 @@ macro_rules! ir {
 
     // Check each field's wrapper
     (@make_field_ty Ident($FieldTy:ty))               => { $FieldTy };
+    (@make_field_ty Default($FieldTy:ty))             => { $FieldTy };
     (@make_field_ty $FieldWrapper:ident($FieldTy:ty)) => { $FieldWrapper<$FieldTy> };
 
     // Initialize the variables used in `from_ast_slice`
@@ -125,15 +128,16 @@ macro_rules! ir {
         // return exit point
         let $name = $fn($ast).map_err(|e| e.populate::<Self>(stringify!($name), None))?;
     };
-    (@init_var $name:ident Ident($Ty:ty) $($_:tt)*)  => { let mut $name = Option::<$Ty>::None; };
-    (@init_var $name:ident Vec($Ty:ty) $($_:tt)*)    => { let mut $name = Vec::<$Ty>::new(); };
-    (@init_var $name:ident Option($Ty:ty) $($_:tt)*) => { let mut $name = Option::<$Ty>::None; };
+    (@init_var $name:ident Ident($Ty:ty) $($_:tt)*)   => { let mut $name = Option::<$Ty>::None; };
+    (@init_var $name:ident Default($Ty:ty) $($_:tt)*) => { let mut $name = Option::<$Ty>::None; };
+    (@init_var $name:ident Vec($Ty:ty) $($_:tt)*)     => { let mut $name = Vec::<$Ty>::new(); };
+    (@init_var $name:ident Option($Ty:ty) $($_:tt)*)  => { let mut $name = Option::<$Ty>::None; };
 
     // if arms
     (@if_arm $node:ident $name:ident; Ident Custom($func:expr)) => {};
-    (@if_arm // ObjectObject
+    (@if_arm // ObjectHierarchy
         $node:ident $name:ident;
-        $FieldWrapper:ident ObjectObject(&[$first_key:expr $(, $key:expr)* $(,)?], $func:expr)) => {
+        $FieldWrapper:ident ObjectHierarchy(&[$first_key:expr $(, $key:expr)* $(,)?], $func:expr)) => {
         if let Ast::Object(key, span, val) = $node && key == $first_key {
             use $crate::ast::QueryOud;
             for (_, val) in val$(.query_all($key))*.filter_map(Ast::object) {
@@ -156,7 +160,7 @@ macro_rules! ir {
     };
     (@if_arm_inner $span:expr, $val:expr, $name:ident; $OptionOrIdent:ident $func:expr) => {
         // return exit point
-        $name = Some($func($val).map_err(|e| e.populate::<Self>(stringify!($name), $span))?);
+        $name = $name.or(Some($func($val).map_err(|e| e.populate::<Self>(stringify!($name), $span))?));
     };
 
     // finalize the variables
@@ -167,8 +171,44 @@ macro_rules! ir {
         span: None,
         source: ParseIrErrorKind::MissingField,
     })?; };
+    (@finalize_var $name:ident Default $_:ident $init:expr) => {
+        let $name = $name.unwrap_or_else($init);
+    };
     (@finalize_var $name:ident Vec $_:ident)    => {}; // do nothing
     (@finalize_var $name:ident Option $_:ident) => {}; // do nothing
 }
 
+/// Defines an enum. Each variant corresponds to a string
+#[macro_export]
+macro_rules! ir_enum {
+    {
+        $IrName:ident;
+        $(
+            $Variant:ident => $key:expr
+        ),* $(,)*
+    } => {
+        #[derive(Clone, Debug, PartialEq)]
+        pub enum $IrName { $(
+            #[doc = concat!("Also known as `", $key, "`")]
+            #[doc(alias = $key)]
+            $Variant,
+        )* }
+        impl std::str::FromStr for $IrName {
+            type Err = $crate::ir::error::ParseIrErrorKind;
+            fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+                $(
+                    if s == $key {
+                        return Ok(Self::$Variant);
+                    }
+                )*
+                Err($crate::ir::error::ParseIrErrorKind::ParseEnumError(
+                    &[$($key),*],
+                    s.to_string(),
+                ))
+            }
+        }
+    };
+}
+
 pub use ir;
+pub use ir_enum;
