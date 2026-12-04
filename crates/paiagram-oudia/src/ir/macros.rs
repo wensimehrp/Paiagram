@@ -218,7 +218,7 @@ macro_rules! ir_enum {
             $Variant:ident => $key:expr
         ),* $(,)*
     } => {
-        #[derive(Clone, Debug, PartialEq)]
+        #[derive(Clone, Debug, PartialEq, Copy)]
         pub enum $IrName { $(
             #[doc = concat!("Also known as `", $key, "`")]
             #[doc(alias = $key)]
