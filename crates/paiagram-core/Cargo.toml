@@ -15,7 +15,6 @@ categories.workspace = true
 arc-swap.workspace = true
 bitflags.workspace = true
 cbor4ii.workspace = true
-chardetng.workspace = true
 coordtransform.workspace = true
 csv.workspace = true
 derive_more.workspace = true

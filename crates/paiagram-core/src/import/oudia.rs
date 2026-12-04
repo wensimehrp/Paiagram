@@ -1,11 +1,10 @@
 use std::collections::HashMap;
 use std::num::NonZeroU32;
 
-use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use ecow::EcoVec;
 use ecow::string::ToEcoString;
 use paiagram_oudia::ir::Station as OudStation;
-use paiagram_oudia::parse_oud_to_ir;
+use paiagram_oudia::{parse_shift_jis, parse_utf8};
 use rustc_hash::FxBuildHasher;
 use smallvec::SmallVec;
 
@@ -28,13 +27,9 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
     let mut world = World::default();
 
     let s = match stream {
-        OudFileType::OuDiaSecond(s) => s.into(),
-        OudFileType::OuDia(buf) => {
-            let (utf_8, _, _) = encoding_rs::SHIFT_JIS.decode(buf);
-            utf_8
-        }
+        OudFileType::OuDiaSecond(s) => parse_utf8(s),
+        OudFileType::OuDia(buf) => parse_shift_jis(buf),
     };
-    let root = parse_oud_to_ir(&s)?;
     return todo!();
     // let route = root.route;
     // let graph = route.stations.to_graph();
