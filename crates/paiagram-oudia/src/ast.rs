@@ -13,15 +13,15 @@ use crate::ir::{ParseIrError, ParseIrErrorKind};
 mod iter;
 mod serialize;
 
-pub(crate) type Str<'a> = Cow<'a, str>;
+pub(crate) type AstStr<'a> = Cow<'a, str>;
 
 /// The AST in OuDia/OuDiaSecond save format.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ast<'a> {
     /// A simple key-values pair.
-    Pair(Str<'a>, Option<Span>, SmallVec<Str<'a>, 1>),
+    Pair(AstStr<'a>, Option<Span>, SmallVec<AstStr<'a>, 1>),
     /// A node that contains multiple AST nodes. Name inspired by JavaScript.
-    Object(Str<'a>, Option<Span>, ObjectBody<'a>),
+    Object(AstStr<'a>, Option<Span>, ObjectBody<'a>),
 }
 
 impl<'a> Ast<'a> {
@@ -31,14 +31,14 @@ impl<'a> Ast<'a> {
             Self::Pair(key, ..) | Self::Object(key, ..) => key,
         }
     }
-    /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Pair`];
+    /// Returns `Some(..)` if the AST node is a [`Ast::Pair`];
     /// None if the node is a [`Ast::Object`].
-    pub fn pair(&self) -> Option<(&Str<'a>, &SmallVec<Str<'a>, 1>)> {
+    pub fn pair(&self) -> Option<(&AstStr<'a>, &SmallVec<AstStr<'a>, 1>)> {
         if let Self::Pair(k, _, v) = &self { Some((k, v)) } else { None }
     }
-    /// Returns Some((&key, &vals)) if the AST node is a [`Ast::Object`];
+    /// Returns `Some(..)` if the AST node is a [`Ast::Object`];
     /// None if the node is a [`Ast::Pair`].
-    pub fn object(&self) -> Option<(&Str<'a>, &ObjectBody<'a>)> {
+    pub fn object(&self) -> Option<(&AstStr<'a>, &ObjectBody<'a>)> {
         if let Self::Object(k, _, v) = &self { Some((k, v)) } else { None }
     }
     /// Creates an owned version of the AST
@@ -79,15 +79,11 @@ impl<'a> std::ops::Deref for ObjectBody<'a> {
 #[logos(skip r"[ \r\f\t]+")]
 enum AstToken<'a> {
     /// The start of a [`Ast::Object`]
-    #[regex(r"[A-Za-z0-9_]+\.", |lex| lex.slice().trim_suffix("."))]
+    #[regex(r"[A-Za-z0-9_]+\.", |lex| lex.slice().trim().trim_suffix("."))]
     ObjectStart(&'a str),
     /// A [`Ast::Pair`]
-    #[regex(
-        r"[A-Za-z0-9_\.]+=[^\n]*",
-        |lex| lex.slice().trim().split_once("=").unwrap(),
-        allow_greedy = true,
-    )]
-    Pair((&'a str, &'a str)),
+    #[regex(r"[A-Za-z0-9_\.]+=[^\n]*", |lex| lex.slice().trim(), allow_greedy = true)]
+    Pair(&'a str),
     /// The end of a [`Ast::Object`]
     #[token(".")]
     ObjectEnd,
@@ -109,11 +105,15 @@ fn parse_object_content<'source>(
                 let (body, end_span) = parse_object_content(false, lexer)?;
                 acc.push(Ast::Object(key.into(), Some(span.start..end_span.end), ObjectBody(body)));
             }
-            Ok(AstToken::Pair((key, val))) => acc.push(Ast::Pair(
-                key.into(),
-                Some(span.clone()),
-                val.split(",").map(Cow::from).collect(),
-            )),
+            Ok(AstToken::Pair(key_val)) => {
+                // SAFETY: Pair always contain an equal sign
+                let (key, val) = key_val.split_once('=').unwrap();
+                acc.push(Ast::Pair(
+                    key.into(),
+                    Some(span.clone()),
+                    val.split(",").map(Cow::from).collect(),
+                ));
+            }
             Ok(AstToken::ObjectEnd) => {
                 if is_root {
                     return Err(("Unexpected end delimiter".into(), span));

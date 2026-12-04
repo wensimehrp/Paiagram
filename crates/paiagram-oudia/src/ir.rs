@@ -2,22 +2,24 @@
 
 use std::str::FromStr;
 
-use crate::ast::{Ast, Str};
+use crate::ast::{Ast, AstStr, QueryOud};
 use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, parse_timetable_entries};
 
 pub(crate) mod error;
 pub(crate) mod macros;
+use ecow::EcoString;
+use ecow::string::ToEcoString;
 use either::Either;
 pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
 use macros::{AstAccessMode, IrFieldMode, ir, ir_enum};
 
 /// Extract the first string slice
-fn first_str<'a>(strs: &[Str<'a>]) -> Result<Str<'a>> {
-    strs.first().cloned().ok_or(ParseIrErrorKind::MissingData.into())
+fn first_str<'a>(strs: &[AstStr<'a>]) -> Result<EcoString> {
+    strs.first().map(ToEcoString::to_eco_string).ok_or(ParseIrErrorKind::MissingData.into())
 }
 
 /// Extract the first string slice and run [`str::parse`] on the string value.
-fn first_str_parse<'a, T>(strs: &[Str<'a>]) -> Result<T>
+fn first_str_parse<'a, T>(strs: &[AstStr<'a>]) -> Result<T>
 where
     T: FromStr,
     <T as FromStr>::Err: Into<ParseIrErrorKind>,
@@ -27,24 +29,24 @@ where
 }
 
 /// Extract the first string and parse it as a boolean. Treats any nonzero values as true.
-fn first_bool(strs: &[Str]) -> Result<bool> {
+fn first_bool(strs: &[AstStr]) -> Result<bool> {
     Ok(first_str(strs).map_or(false, |s| s != "0"))
 }
 
 ir! {
-    Root<'a>;
-    file_type: Ident(Str<'a>)   => Pair("FileType", first_str),
-    route:     Ident(Route<'a>) => Object("Rosen", Route::try_from),
-    comment:   Option(Str<'a>)  => Pair("FileTypeAppComment", first_str),
+    Root;
+    file_type: Ident(EcoString)  => Pair("FileType", first_str),
+    route:     Ident(Route)      => Object("Rosen", Route::try_from),
+    comment:   Option(EcoString) => Pair("FileTypeAppComment", first_str),
 }
 
 ir! {
-    Route<'a>;
-    name:            Ident(Str<'a>)        => Pair("Rosenmei", first_str),
-    stations:        Vec(Station<'a>)      => Object("Eki", Station::try_from),
-    service_classes: Vec(ServiceClass<'a>) => Object("Ressyasyubetsu", ServiceClass::try_from),
-    diagrams:        Vec(Diagram<'a>)      => Object("Dia", Diagram::try_from),
-    comment:         Option(Str<'a>)       => Pair("Comment", first_str),
+    Route;
+    name:            Ident(EcoString)  => Pair("Rosenmei", first_str),
+    stations:        Vec(Station)      => Object("Eki", Station::try_from),
+    service_classes: Vec(ServiceClass) => Object("Ressyasyubetsu", ServiceClass::try_from),
+    diagrams:        Vec(Diagram)      => Object("Dia", Diagram::try_from),
+    comment:         Option(EcoString) => Pair("Comment", first_str),
 }
 
 ir_enum! {
@@ -64,38 +66,47 @@ ir_enum! {
 }
 
 ir! {
-    Station<'a>;
-    name:           Ident(Str<'a>)              => Pair("Ekimei", first_str),
+    Station;
+    name:           Ident(EcoString)            => Pair("Ekimei", first_str),
     scale:          Ident(StationSize)          => Pair("Ekikibo", first_str_parse),
     timetable_mode: Ident(StationTimetableMode) => Pair("Ekijikokukeisiki", first_str_parse),
 }
 
 ir_enum! {
     DiagramLineStyle;
-    Solid    => "SenStyle_Jissen",
-    Dashed   => "SenStyle_Hasen",
-    Dotted   => "SenStyle_Tensen",
+    Solid   => "SenStyle_Jissen",
+    Dashed  => "SenStyle_Hasen",
+    Dotted  => "SenStyle_Tensen",
     DashDot => "SenStyle_Ittensasen",
 }
 
 ir! {
-    ServiceClass<'a>;
-    name:                 Ident(Str<'a>)          => Pair("Syubetsumei", first_str),
-    short_name:           Option(Str<'a>)         => Pair("Ryakusyou", first_str),
+    ServiceClass;
+    name:                 Ident(EcoString)        => Pair("Syubetsumei", first_str),
+    short_name:           Option(EcoString)       => Pair("Ryakusyou", first_str),
     timetable_text_color: Ident(Color)            => Pair("JikokuhyouMojiColor", first_str_parse),
     diagram_line_color:   Ident(Color)            => Pair("DiagramSenColor", first_str_parse),
     diagram_line_style:   Ident(DiagramLineStyle) => Pair("DiagramSenStyle", first_str_parse),
     is_hidden:            Default(bool, || false) => Pair("Hidden", first_bool)
 }
 
-ir! {
-    Diagram<'a>;
-    name:           Ident(Str<'a>) => Pair("DiaName", first_str),
-    outbound_trips: Vec(Trip<'a>)  => ObjectHierarchy(&["Kudari", "Ressya"], Trip::try_from),
-    inbound_trips:  Vec(Trip<'a>)  => ObjectHierarchy(&["Nobori", "Ressya"], Trip::try_from),
+/// Parse and extract all trips in fields `Nobori` and `Kudari`.
+fn parse_trips<'a>(ast: &[Ast<'a>]) -> Result<Vec<Trip>> {
+    ast.iter()
+        .filter(|node| matches!(node.key(), "Nobori" | "Kudari"))
+        .query_all("Ressya")
+        .filter_map(Ast::object)
+        .map(|(_, v)| Trip::try_from(v.as_slice()))
+        .collect::<Result<_>>()
 }
 
-impl<'dia> Diagram<'dia> {
+ir! {
+    Diagram;
+    name:  Ident(EcoString) => Pair("DiaName", first_str),
+    trips: Ident(Vec<Trip>) => Custom(parse_trips),
+}
+
+impl<'dia> Diagram {
     /// Given the list of stations, return an iterator that produces (&[`Trip`], iterator of
     /// (&[`Station`], &[`TimetableEntry`]))
     ///
@@ -104,40 +115,39 @@ impl<'dia> Diagram<'dia> {
     pub fn trip_views<'stn>(
         &'dia self,
         stations: &'stn [Station],
-    ) -> impl Iterator<
-        Item = (
-            &'dia Trip<'dia>,
-            impl Iterator<Item = (&'stn Station<'stn>, &'dia TimetableEntry)>,
-        ),
-    >
+    ) -> impl Iterator<Item = (&'dia Trip, impl Iterator<Item = (&'stn Station, &'dia TimetableEntry)>)>
     where
         'dia: 'stn,
     {
-        fn is_in_operation((_stn, entry): &(&Station, &TimetableEntry)) -> bool {
-            !matches!(entry.service_mode, ServiceMode::NoOperation)
-        }
-        std::iter::chain(
-            self.outbound_trips.iter().map(|trip| {
-                let iter = stations.iter().zip(trip.timetable.iter()).filter(is_in_operation);
-                (trip, Either::Left(iter))
-            }),
-            self.inbound_trips.iter().map(|trip| {
-                let iter = stations.iter().rev().zip(trip.timetable.iter()).filter(is_in_operation);
-                (trip, Either::Right(iter))
-            }),
-        )
+        self.trips.iter().map(|trip| {
+            let stations = if trip.direction == Direction::Outbound {
+                Either::Left(stations.iter())
+            } else {
+                Either::Right(stations.iter().rev())
+            };
+            (
+                trip,
+                stations
+                    .zip(trip.timetable.iter())
+                    .filter(|(_, entry)| entry.service_mode != ServiceMode::NoOperation),
+            )
+        })
     }
 }
 
 ir! {
-    Trip<'a>;
-    direction: Ident(Direction)           => Pair("Houkou", first_str_parse),
-    call_sign: Option(Str<'a>)            => Pair("Ressyabangou", first_str),
-    series:    Option(Str<'a>)            => Pair("Ressyamei", first_str),
-    series_num: Option(Str<'a>)           => Pair("Gousuu", first_str),
-    service_class_index: Option(usize)    => Pair("Syubetsu", first_str_parse),
-    comment:   Option(Str<'a>)            => Pair("Bikou", first_str),
-    timetable: Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
+    Trip;
+    direction:           Ident(Direction)  => Pair("Houkou", first_str_parse),
+    /// Operational call sign. E.g. "M1123", "L357".
+    call_sign:           Option(EcoString) => Pair("Ressyabangou", first_str),
+    /// Name for passenger train. E.g. "Azusa", "Hikari", "Kodama".
+    name:                Option(EcoString) => Pair("Ressyamei", first_str),
+    /// Number for passenger train. E.g. "11", "22". Combine with the name to get "Azusa 11",
+    /// "Hikari 3", "Kodama 56", etc..
+    number:              Option(EcoString) => Pair("Gousuu", first_str),
+    service_class_index: Option(usize)     => Pair("Syubetsu", first_str_parse),
+    comment:             Option(EcoString) => Pair("Bikou", first_str),
+    timetable: Ident(Vec<TimetableEntry>)  => Custom(parse_timetable_entries),
 }
 
 #[cfg(test)]
@@ -150,8 +160,8 @@ mod test {
         let ast = ObjectBody::try_from(f).unwrap();
         match Root::try_from(ast.as_slice()) {
             Ok(root) => {
-                // dbg!(root);
-                dbg!(root.route.stations);
+                dbg!(root);
+                // dbg!(root.route.stations);
             }
             Err(e) => panic!("{}", e.display(f)),
         }

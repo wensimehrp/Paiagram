@@ -11,11 +11,10 @@ exclude = ["test/*"]
 rustdoc-args = ["--cfg", "docsrs"]
 all-features = true
 
-[features]
-serde = []
-
 [dependencies]
+ecow.workspace = true
 either.workspace = true
+encoding_rs.workspace = true
 logos = "0.16.1"
 smallvec = "2.0.0-rc.1"
 thiserror.workspace = true

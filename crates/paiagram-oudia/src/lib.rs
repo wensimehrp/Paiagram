@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #![doc = include_str!("../README.md")]
 
+pub use ecow::EcoString;
 pub use time::Time;
 
 pub mod ast;
@@ -13,14 +14,13 @@ use crate::ir::ParseIrError;
 pub use crate::ir::Root;
 
 /// Parse a UTF-8 encoded Oudia format string slice to a [`Root`] intermediate representation.
-///
-/// This function only accepts UTF-8 inputs. If you need to process Shift-JIS encoded `.oud` files,
-/// you may use [`encoding-rs`] to convert the string to UTF-8 first. You can also use [`chardetng`]
-/// to detect the encoding of a file.
-///
-/// [`encoding-rs`]: https://docs.rs/encoding_rs/latest/encoding_rs/
-/// [`chardetng`]: https://docs.rs/chardetng/latest/chardetng/
-pub fn parse_oud_to_ir<'src>(input: &'src str) -> Result<Root<'src>, ParseIrError> {
+pub fn parse_utf8(input: &str) -> Result<Root, ParseIrError> {
     let obj = ObjectBody::try_from(input)?;
     Root::try_from(obj.as_slice())
+}
+
+/// Parse a Shift-JIS encoded Oudia format string slice to a [`Root`] intermediate representation.
+pub fn parse_shift_jis(input: &[u8]) -> Result<Root, ParseIrError> {
+    let (utf8, _, _) = encoding_rs::SHIFT_JIS.decode(input);
+    parse_utf8(&utf8)
 }

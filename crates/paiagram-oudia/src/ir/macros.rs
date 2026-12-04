@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 use super::Result;
-use crate::ast::{Ast, Str};
+use crate::ast::{Ast, AstStr};
 
 /// How to access the AST to generate the value of type `T`. This enum is only for type checking,
 /// and will not be compiled into the final crate.
@@ -13,7 +13,7 @@ use crate::ast::{Ast, Str};
 #[allow(dead_code)]
 pub enum AstAccessMode<'ast, 'src, T> {
     /// Access all [`Ast::Pair`]s with key defined in the first field, then parse it.
-    Pair(&'static str, fn(&'ast [Str<'src>]) -> Result<T>),
+    Pair(&'static str, fn(&'ast [AstStr<'src>]) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then parse it.
     Object(&'static str, fn(&'ast [Ast<'src>]) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then filter
@@ -54,7 +54,8 @@ pub enum IrFieldMode<T> {
 macro_rules! ir {
     {
         // IRs are named. Some of them may carry a lifetime to borrow from the AST.
-        $IrName:ident<$src_lifetime:lifetime>;
+        $( #[$ir_attr:meta] )*
+        $IrName:ident;
         $(
             // IRs have fields. Each field has the following:
             // - a name, `$field_name:ident`
@@ -62,24 +63,27 @@ macro_rules! ir {
             // - a rule for parsing the field, `$access_mode:ident ( $($args:tt)* )`
             // Depending on how the rule is defined, we initialize the parsing procedure differently
             // in the macro.
+            $( #[$field_attr:meta] )*
             $field_name:ident:
                 $FieldWrapper:ident($FieldTy:ty $(, $field_init:expr)?) =>
                 $access_mode:ident ( $($args:tt)* )
         ),* $(,)?
     } => {
+        $( #[$ir_attr] )*
         #[derive(Clone, Debug, PartialEq)]
-        pub struct $IrName<$src_lifetime> { $(
+        pub struct $IrName { $(
+            $( #[$field_attr] )*
             pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
         )* }
 
-        impl<'ast, $src_lifetime: 'ast> TryFrom<&'ast [Ast<$src_lifetime>]> for $IrName<$src_lifetime> {
+        impl<'ast, 'src: 'ast> TryFrom<&'ast [Ast<'src>]> for $IrName {
             type Error = ParseIrError;
             fn try_from(
-                ast: &'ast [Ast<$src_lifetime>],
+                ast: &'ast [Ast<'src>],
             ) -> std::result::Result<Self, Self::Error> {
                 $(
                     // Type check the arguments so they match each access_mode in AstAccessMode
-                    let _: AstAccessMode<'ast, $src_lifetime, $FieldTy>
+                    let _: AstAccessMode<'ast, 'src, $FieldTy>
                         = AstAccessMode::$access_mode($($args)*);
                     // check the access_modes are valid
                     let _: IrFieldMode<$FieldTy> = IrFieldMode::$FieldWrapper$(($field_init))?;
