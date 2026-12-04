@@ -154,16 +154,26 @@ impl<'a> TryFrom<&'a str> for ObjectBody<'a> {
 
 #[cfg(test)]
 mod test {
+    use std::path::PathBuf;
+
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     use super::*;
-    #[test]
-    fn round_trip() {
-        let f = include_str!("../test/sample.oud2");
-        let ast = ObjectBody::try_from(f).unwrap();
-        for node in ast.query_all("Rosen").query_all("Eki").query_all("Ekimei") {
-            dbg!(node);
-        }
+
+    #[rstest]
+    fn round_trip_oud2(#[files("test/*.oud2")] path: PathBuf) {
+        let f = std::fs::read_to_string(&path).unwrap();
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
+        assert_eq!(f, ast.to_oud_string().unwrap().as_str());
+    }
+
+    #[rstest]
+    #[ignore = "Not passing because /r/n vs /n"]
+    fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
+        let f = std::fs::read(&path).unwrap();
+        let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
         assert_eq!(f, ast.to_oud_string().unwrap().as_str());
     }
 }

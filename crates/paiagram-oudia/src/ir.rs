@@ -171,19 +171,37 @@ ir! {
 
 #[cfg(test)]
 mod test {
+    use std::path::PathBuf;
+
+    use rstest::rstest;
+
     use super::*;
     use crate::ast::ObjectBody;
+
     fn print<T>(src: &str, stuff: Result<T>) -> T {
         match stuff {
             Ok(t) => t,
             Err(e) => panic!("{}", e.display(src)),
         }
     }
-    #[test]
-    fn round_trip() {
-        let f = include_str!("../test/sample.oud2");
-        let ast = ObjectBody::try_from(f).unwrap();
-        let root1 = print(f, Root::try_from(ast.as_ref()));
+
+    #[rstest]
+    fn round_trip_oud2(#[files("test/*.oud2")] path: PathBuf) {
+        let f = std::fs::read_to_string(&path).unwrap();
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
+        let root1 = print(&f, Root::try_from(ast.as_ref()));
+        let str = root1.to_oud_string().unwrap();
+        let ast = ObjectBody::try_from(str.as_ref()).unwrap();
+        let root2 = print(&str, Root::try_from(ast.as_ref()));
+        assert_eq!(root1, root2)
+    }
+
+    #[rstest]
+    fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
+        let f = std::fs::read(&path).unwrap();
+        let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
+        let root1 = print(&f, Root::try_from(ast.as_ref()));
         let str = root1.to_oud_string().unwrap();
         let ast = ObjectBody::try_from(str.as_ref()).unwrap();
         let root2 = print(&str, Root::try_from(ast.as_ref()));
