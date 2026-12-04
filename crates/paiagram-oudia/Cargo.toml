@@ -15,11 +15,8 @@ all-features = true
 serde = []
 
 [dependencies]
-derive_more.workspace = true
 either.workspace = true
-log.workspace = true
 logos = "0.16.1"
-petgraph.workspace = true
 smallvec = "2.0.0-rc.1"
 thiserror.workspace = true
 

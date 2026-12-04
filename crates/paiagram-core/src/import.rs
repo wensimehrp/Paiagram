@@ -4,12 +4,12 @@
 use std::io;
 
 use crate::World;
-// use crate::import::oudia::OudFileType;
+use crate::import::oudia::OudFileType;
 use crate::time::TimetableDuration;
 use crate::units::time::TimetableTime;
 
 mod gtfs;
-// mod oudia;
+mod oudia;
 mod pyetgr;
 
 fn normalize_times<'a>(mut time_iter: impl Iterator<Item = &'a mut TimetableTime> + 'a) {

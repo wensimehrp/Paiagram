@@ -8,8 +8,6 @@ pub mod ir;
 pub mod time;
 pub mod timetable;
 
-pub use petgraph;
-
 use crate::ast::ObjectBody;
 use crate::ir::ParseIrError;
 pub use crate::ir::Root;

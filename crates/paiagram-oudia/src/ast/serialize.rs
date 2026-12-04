@@ -11,8 +11,7 @@ pub trait SerializeToOud {
     fn to_oud_string(&self) -> io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
         self.serialize_oud_to(&mut buf)?;
-        // SAFETY: AST string slices only store UTF-8
-        Ok(unsafe { String::from_utf8_unchecked(buf) })
+        String::from_utf8(buf).map_err(io::Error::other)
     }
 }
 

@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
 use std::fmt::{Debug, Display};
 use std::num::ParseIntError;
+use std::ops;
 
-use derive_more::{Add, AddAssign, Sub, SubAssign};
 use thiserror::Error;
 
 /// A Time
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Add, AddAssign, Sub, SubAssign, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Time(i32);
+
+impl ops::Add for Time {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output {
+        Self(self.0 + rhs.0)
+    }
+}
+
+impl ops::Sub for Time {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self(self.0 - rhs.0)
+    }
+}
 
 impl Debug for Time {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

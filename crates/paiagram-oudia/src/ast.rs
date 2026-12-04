@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-//! AST lexing, parsing, constructing, and inspecting.
+//! The AST is how the OuDia format is represented in the memory. It contains a central [`Ast`]
+//! type, as well as several helper methods that turn strings into [`Ast`], inspect the AST
+//! ([`QueryOud`], [`Ast::pair`], [`Ast::object`]), and serialize the AST ([`SerializeToOud`]) AST.
 use std::borrow::Cow;
 
 pub use iter::QueryOud;
