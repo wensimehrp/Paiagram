@@ -1,20 +1,20 @@
-use std::collections::HashMap;
 use std::num::NonZeroU32;
 
 use ecow::EcoVec;
-use ecow::string::ToEcoString;
-use paiagram_oudia::ir::Station as OudStation;
-use paiagram_oudia::{parse_shift_jis, parse_utf8};
-use rustc_hash::FxBuildHasher;
+use egui::Color32;
+use itertools::Itertools;
+use paiagram_oudia::ir::StationTimetableMode;
+use paiagram_oudia::timetable::ServiceMode;
+use paiagram_oudia::{Time as OudTime, parse_shift_jis, parse_utf8};
+use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
-use crate::graph::IntervalDirection;
 use crate::route::{RouteInterval, RouteIntervals, StationRecord};
 use crate::time::TimetableTime;
 use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use crate::{
-    Coord, Interval, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass, ServiceClassKey,
-    Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
+    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
+    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
 };
 
 pub(super) enum OudFileType<'a> {
@@ -22,143 +22,161 @@ pub(super) enum OudFileType<'a> {
     OuDia(&'a [u8]),
 }
 
+impl From<OudTime> for TimetableTime {
+    fn from(value: OudTime) -> Self {
+        Self(value.seconds())
+    }
+}
+
 pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::error::Error>> {
     puffin::profile_function!();
     let mut world = World::default();
 
-    let s = match stream {
+    let mut root = match stream {
         OudFileType::OuDiaSecond(s) => parse_utf8(s),
         OudFileType::OuDia(buf) => parse_shift_jis(buf),
-    };
-    return todo!();
-    // let route = root.route;
-    // let graph = route.stations.to_graph();
-    // let stations_on_route = route.stations.merge_duplicate();
-    // let mut route_intervals = EcoVec::with_capacity(stations_on_route.len());
-    // let mut stn_to_node_key: HashMap<*const OudStation, (NodeKey, StationKey), _> =
-    //     HashMap::with_capacity_and_hasher(graph.node_count(), FxBuildHasher);
-    // for station in stations_on_route {
-    //     let (node_key, station_key) = stn_to_node_key
-    //         .entry(station as *const OudStation)
-    //         .or_insert((NodeKey::new(), StationKey::new()));
-    //     route_intervals.push(RouteInterval {
-    //         station_record: StationRecord::All(*station_key),
-    //         milestone: None,
-    //         canvas_length: None,
-    //         nodes: EcoVec::new(),
-    //     });
-    //     let station_name = station.name.clone().to_eco_string();
-    //     world.stations.insert(
-    //         *station_key,
-    //         Wfc::new(Station { name: station_name.clone(), pos: Coord::ZERO }),
-    //     );
-    //     world.graph.insert_node(*node_key, Node {
-    //         name: station_name,
-    //         parent: *station_key,
-    //         pos: Coord::ZERO,
-    //     });
-    // }
-    // world.routes.insert(
-    //     RouteKey::new(),
-    //     Wfc::new(Route {
-    //         name: route.name.to_eco_string(),
-    //         intervals: RouteIntervals(route_intervals),
-    //     }),
-    // );
-    // for edge_ref in graph.edge_references() {
-    //     let source = (*graph.node_weight(edge_ref.source()).unwrap()) as *const OudStation;
-    //     let target = (*graph.node_weight(edge_ref.target()).unwrap()) as *const OudStation;
-    //     let (source, _) = *stn_to_node_key.get(&source).unwrap();
-    //     let (target, _) = *stn_to_node_key.get(&target).unwrap();
-    //     world.graph.insert_interval(
-    //         IntervalKey::new(source, target),
-    //         Wfc::new(Interval {
-    //             intermediate_nodes: EcoVec::new(),
-    //             length: NonZeroU32::new(1000),
-    //             direction: IntervalDirection::Both,
-    //         }),
-    //     );
-    // }
-    // let mut service_classes = route
-    //     .classes
-    //     .iter()
-    //     .map(|cls| {
-    //         (cls.name.as_str(), ServiceClassKey::new(), 0u32, cls.diagram_line_color.clone())
-    //     })
-    //     .collect::<Vec<_>>();
-    // for (name, key, _, color) in &service_classes {
-    //     let style = StrokeStyle {
-    //         color: egui::Color32::from_rgb(color.r(), color.g(), color.b()),
-    //         width: 1,
-    //     };
-    //     world
-    //         .service_classes
-    //         .insert(*key, Wfc::new(ServiceClass { name: name.to_eco_string(), style }));
-    // }
-    // let mut unknown_class_counter = 0u32;
-    // let Some(diagram) = route.diagrams.get(0) else {
-    //     return Err(Box::new(std::io::Error::other("Route doesn't have a diagram!")));
-    // };
-    // let deduplicated = route.stations.merge_duplicate();
-    // for (trip, schedule) in diagram.trip_station_times(&deduplicated) {
-    //     let mut buf = EcoVec::new();
-    //     for (idx, (stn, entry)) in schedule.enumerate() {
-    //         let (node, _) = *stn_to_node_key.get(&(stn as *const OudStation)).unwrap();
-    //         let id = TEntryId::new();
-    //         let arr_or_pass: TravelMode;
-    //         let dep: Option<TravelMode>;
-    //         match (entry.arrival_time, entry.departure_time) {
-    //             (Some(at), Some(dt)) => {
-    //                 arr_or_pass = TravelMode::At(TimetableTime::from_hms(0, 0, at.seconds()));
-    //                 dep = Some(TravelMode::At(TimetableTime::from_hms(0, 0, dt.seconds())));
-    //             }
-    //             (Some(at), None) => {
-    //                 arr_or_pass = TravelMode::At(TimetableTime::from_hms(0, 0, at.seconds()));
-    //                 dep = None;
-    //             }
-    //             (None, Some(dt)) => {
-    //                 let mode = TravelMode::At(TimetableTime::from_hms(0, 0, dt.seconds()));
-    //                 if idx == 0 {
-    //                     arr_or_pass = TravelMode::Flexible;
-    //                     dep = Some(mode);
-    //                 } else {
-    //                     arr_or_pass = mode;
-    //                     dep = None;
-    //                 }
-    //             }
-    //             (None, None) => {
-    //                 arr_or_pass = TravelMode::Flexible;
-    //                 dep = None;
-    //             }
-    //         };
-    //         buf.push(TEntry { node, arr_or_pass, dep, id });
-    //     }
-    //     let (cls_name, cls_key, cls_counter) =
-    //         service_classes.get_mut(trip.class_index).map_or_else(
-    //             || ("Unknown Class", None, &mut unknown_class_counter),
-    //             |(s, key, count, _)| (*s, Some(*key), count),
-    //         );
-    //     let name = trip.name.as_ref().map_or_else(
-    //         || {
-    //             format!("{} ({})", cls_name, {
-    //                 *cls_counter += 1;
-    //                 cls_counter
-    //             })
-    //             .into()
-    //         },
-    //         |n| n.into(),
-    //     );
-    //     world.trips.insert(
-    //         TripKey::new(),
-    //         Wfc::new(Trip {
-    //             name,
-    //             schedule: TripSchedule::new(buf),
-    //             service_class: cls_key,
-    //             vehicles: SmallVec::new(),
-    //         }),
-    //     );
-    // }
-    // Ok(world)
+    }?;
+
+    // TODO: parse more than one diagram
+    let Some(diagram) = root.route.diagrams.drain(..).next() else { return Ok(world) };
+    let station_lookup = make_station_lookup(&mut world, &root);
+    connect_intervals(&mut world, &root, &station_lookup);
+    let service_class_lookup = make_service_class_lookup(&mut world, &root);
+
+    let route = &root.route;
+    let stations = &route.stations;
+
+    // insert route
+    world.routes.insert(
+        RouteKey::new(),
+        Wfc::new(Route {
+            name: route.name.clone(),
+            intervals: RouteIntervals(
+                stations
+                    .iter()
+                    .map(|stn| RouteInterval {
+                        station_record: StationRecord::All(
+                            station_lookup.get(stn.name.as_str()).unwrap().1,
+                        ),
+                        milestone: None,
+                        canvas_length: None,
+                        nodes: EcoVec::new(),
+                    })
+                    .collect(),
+            ),
+        }),
+    );
+
+    // insert trips
+    for (trip, schedule) in diagram.trip_views(stations) {
+        let schedule: EcoVec<TEntry> = schedule
+            .map(|(stn, entry)| {
+                // SAFETY: the station must exist in the station lookup
+                let &(key, _) = station_lookup.get(&stn.name.as_str()).unwrap();
+                use TravelMode::*;
+                use ServiceMode::*;
+                let (arr_or_pass, dep) = match (
+                    entry.service_mode.clone(), entry.arrival_time, entry.departure_time
+                ) {
+                    (Pass, Some(arr), _) => (At(arr.into()), None),
+                    (Pass, None, _) => (Flexible, None),
+                    (Stop, Some(arr), Some(dep)) if arr == dep => (At(arr.into()), Some(Flexible)),
+                    (Stop, Some(arr), Some(dep)) => (At(arr.into()), Some(At(dep.into()))),
+                    (Stop, Some(arr), None) => (At(arr.into()), Some(Flexible)),
+                    (Stop, None, Some(dep)) => (Flexible, Some(At(dep.into()))),
+                    (Stop, None, None) => (Flexible, Some(Flexible)),
+                    (NoOperation, ..) => {
+                        unreachable!("`trip_views` must not return any entries with no operation service mode");
+                    }
+                };
+                TEntry { node: key, arr_or_pass, dep, id: TEntryId::new() }
+            })
+            .collect();
+        world.trips.insert(
+            TripKey::new(),
+            Wfc::new(Trip {
+                name: trip.call_sign.as_ref().cloned().unwrap_or_default(),
+                schedule: TripSchedule::new(schedule),
+                service_class: trip
+                    .service_class_index
+                    .and_then(|idx| service_class_lookup.get(idx).copied()),
+                vehicles: SmallVec::new(),
+            }),
+        );
+    }
+    Ok(world)
+}
+
+fn make_service_class_lookup(
+    world: &mut World,
+    root: &paiagram_oudia::Root,
+) -> Vec<ServiceClassKey> {
+    root.route
+        .service_classes
+        .iter()
+        .map(|cls| {
+            let key = ServiceClassKey::new();
+            let c = cls.diagram_line_color.0;
+            world.service_classes.insert(
+                key,
+                Wfc::new(ServiceClass {
+                    name: cls.name.clone(),
+                    style: StrokeStyle { color: Color32::from_rgb(c[0], c[1], c[2]), width: 1 },
+                }),
+            );
+            key
+        })
+        .collect()
+}
+
+fn connect_intervals(
+    world: &mut World,
+    root: &paiagram_oudia::Root,
+    station_lookup: &FxHashMap<&str, (NodeKey, StationKey)>,
+) {
+    root.route
+        .stations
+        .iter()
+        .map(|stn| (stn, station_lookup.get(stn.name.as_str()).unwrap()))
+        .tuple_windows()
+        .for_each(|((prev_stn, (prev_node, _)), (next_stn, (next_node, _)))| {
+            // Don't connect intervals if two stations are logically disconnected.
+            if let (StationTimetableMode::OutboundArr, StationTimetableMode::InboundArr) =
+                (prev_stn.timetable_mode, next_stn.timetable_mode)
+            {
+                return;
+            }
+            world.graph.insert_interval(
+                IntervalKey::new(*prev_node, *next_node),
+                Wfc::new(Interval {
+                    intermediate_nodes: EcoVec::new(),
+                    length: NonZeroU32::new(1000),
+                    direction: IntervalDirection::Both,
+                }),
+            )
+        });
+}
+
+fn make_station_lookup<'oudia>(
+    world: &mut World,
+    root: &'oudia paiagram_oudia::Root,
+) -> FxHashMap<&'oudia str, (NodeKey, StationKey)> {
+    let mut map = FxHashMap::default();
+    for stn in &root.route.stations {
+        map.entry(stn.name.as_str()).or_insert_with(|| {
+            let node_key = NodeKey::new();
+            let stn_key = StationKey::new();
+            world.graph.nodes.insert(
+                node_key,
+                Wfc::new(Node { name: stn.name.clone(), parent: stn_key, pos: Coord::ZERO }),
+            );
+            world
+                .stations
+                .insert(stn_key, Wfc::new(Station { name: stn.name.clone(), pos: Coord::ZERO }));
+            (node_key, stn_key)
+        });
+    }
+    map
 }
 
 #[cfg(test)]

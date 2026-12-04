@@ -1,7 +1,6 @@
-use std::io::Write;
-
-use paiagram_core::{RouteKey, World};
-use paiagram_oudia::{OuDiaIo, Root, Route, SerializeToOud, Structure, Time as OudTime};
+use paiagram_core::{RouteCache, RouteKey, Wfc, World};
+use paiagram_oudia::ast::SerializeToOud;
+use paiagram_oudia::ir::*;
 
 pub struct ExportOuDia {
     pub world: World,
@@ -17,42 +16,30 @@ impl paiagram_rw::ExportObject for ExportOuDia {
         "exported"
     }
     fn write_to_vec(&mut self, mut buf: Vec<u8>) -> std::io::Result<Vec<u8>> {
-        let root = make_root(&self.world);
-        let Structure::Struct(_, inner) = root.to_structure() else {
-            unreachable!();
-        };
+        let route = self
+            .world
+            .routes
+            .get(&self.route)
+            .ok_or(std::io::Error::other("Route does not exist in world"))?;
+        let root = make_root(&self.world, route);
         if self.is_oudia_second {
-            // UTF-8
-            inner.serialize_oud_to(&mut buf)?;
+            root.serialize_oud_to(&mut buf).map(|_| buf)
         } else {
-            // Doesn't have UTF-8
-            buf.write_all(&inner.to_shift_jis_string()?)?;
+            root.to_shift_jis_string()
         }
-        Ok(buf)
     }
 }
 
-fn make_root(world: &World) -> Root {
+fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Root {
     Root {
-        file_type: "this".into(),
-        file_type_app_comment: None,
+        file_type: "OuDiaSecond.1.16".into(),
         route: Route {
-            name: "that".into(),
+            name: route.name.clone(),
             stations: Vec::new(),
-            classes: Vec::new(),
-            display_start_time: OudTime::from_hms(4, 0, 0),
+            service_classes: Vec::new(),
             diagrams: Vec::new(),
-            comment: concat!("Exported by Paiagram ", env!("CARGO_PKG_VERSION")).into(),
-            down_dia_alias: None,
-            up_dia_alias: None,
-            diagram_station_interval_default: 0,
-            enable_operation: 0,
-            operation_number_reverse: false,
-            operation_crosses_start_time: false,
-            reference_diagram_index: None,
-            disable_hidden_class: false,
+            comment: None,
         },
-        display_properties: Default::default(),
-        window_position: Default::default(),
+        comment: Some(concat!("Exported by Paiagram", env!("CARGO_PKG_VERSION")).into()),
     }
 }
