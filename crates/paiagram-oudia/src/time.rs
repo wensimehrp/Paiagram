@@ -5,6 +5,8 @@ use std::ops;
 
 use thiserror::Error;
 
+use crate::ast::SerializeToOud;
+
 /// A Time
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Time(i32);
@@ -31,12 +33,10 @@ impl Debug for Time {
 
 impl Display for Time {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let h = self.hour();
+        let m = self.minute();
         let s = self.second();
-        if s == 0 {
-            write!(f, "{}{:02}", self.hour(), self.minute())
-        } else {
-            write!(f, "{}{:02}{:02}", self.hour(), self.minute(), s)
-        }
+        if s == 0 { write!(f, "{h}{m:02}") } else { write!(f, "{h}{m:02}{s:02}") }
     }
 }
 
@@ -54,7 +54,12 @@ impl std::str::FromStr for Time {
         let len = s.len();
         let num: u32 = s.parse()?;
         match len {
-            3 | 4 | 5 | 6 => {
+            3 | 4 => {
+                let m = num % 100;
+                let h = num / 100 % 100;
+                Ok(Time::from_hms(h as i32, m as i32, 0))
+            }
+            5 | 6 => {
                 let s = num % 100;
                 let m = num / 100 % 100;
                 let h = num / 100 / 100 % 100;
@@ -83,5 +88,11 @@ impl Time {
     }
     pub fn seconds(self) -> i32 {
         self.0
+    }
+}
+
+impl SerializeToOud for Time {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        write!(buf, "{}", self)
     }
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 use std::io;
 
+use ecow::EcoString;
+
 use super::Ast;
 
 /// Serialize [`super::ObjectBody`] or [`Ast`].
@@ -47,5 +49,23 @@ impl<'a> SerializeToOud for [Ast<'a>] {
             SerializeToOud::serialize_oud_to(v, buf)?;
         }
         Ok(())
+    }
+}
+
+impl SerializeToOud for bool {
+    fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
+        buf.write_all(if *self { b"1" } else { b"0" })
+    }
+}
+
+impl SerializeToOud for EcoString {
+    fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
+        buf.write_all(self.as_bytes())
+    }
+}
+
+impl SerializeToOud for usize {
+    fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
+        write!(buf, "{}", *self)
     }
 }

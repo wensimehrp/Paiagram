@@ -100,19 +100,13 @@ macro_rules! ir {
             }
         }
 
-        // TODO: make serialization functions
-        // impl<$src_lifetime> $IrName<$src_lifetime> {
-        //     // Serializes the current IR to AST
-        //     pub fn to_ast(&'_ self) -> Vec<Ast<'_>> {
-        //         Vec::new()
-        //     }
-        // }
-        //
-        // impl<$src_lifetime> $crate::new_ast::SerializeToOud for $IrName<$src_lifetime> {
-        //     fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        //         self.to_ast().serialize_oud_to(buf)
-        //     }
-        // }
+        impl $crate::ast::serialize::SerializeToOud for $IrName {
+            fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+                let $IrName { $( $field_name, )* } = &self;
+                $( ir!(@serialize_var buf, $FieldWrapper($field_name) $access_mode($($args)*)); )*
+                Ok(())
+            }
+        }
     };
 
     // Check if Custom is accidentally paired with anything other than Ident
@@ -128,9 +122,9 @@ macro_rules! ir {
     (@make_field_ty $FieldWrapper:ident($FieldTy:ty)) => { $FieldWrapper<$FieldTy> };
 
     // Initialize the variables used in `from_ast_slice`
-    (@init_var $name:ident Ident($_:ty) Custom($fn:expr) $ast:expr) => {
+    (@init_var $name:ident Ident($_:ty) Custom($func:expr) $ast:expr) => {
         // return exit point
-        let $name = $fn($ast).map_err(|e| e.populate::<Self>(stringify!($name), None))?;
+        let $name = $func($ast).map_err(|e| e.populate::<Self>(stringify!($name), None))?;
     };
     (@init_var $name:ident Ident($Ty:ty) $($_:tt)*)   => { let mut $name = Option::<$Ty>::None; };
     (@init_var $name:ident Default($Ty:ty) $($_:tt)*) => { let mut $name = Option::<$Ty>::None; };
@@ -180,6 +174,39 @@ macro_rules! ir {
     };
     (@finalize_var $name:ident Vec $_:ident)    => {}; // do nothing
     (@finalize_var $name:ident Option $_:ident) => {}; // do nothing
+
+    // Serialize the variables
+    (@serialize_var $buf:expr, Ident($name:ident) Custom($parse:expr)) => {
+        $crate::ast::serialize::SerializeToOud::serialize_oud_to(&$name, $buf)?;
+    };
+    (@serialize_var $buf:expr, Ident($name:ident) $variant:ident($key:expr, $_:expr)) => {
+        ir!(@serialize_var_inner $buf, $name $variant($key));
+    };
+    (@serialize_var $buf:expr, Default($name:ident) $variant:ident($key:expr, $_:expr)) => {
+        ir!(@serialize_var_inner $buf, $name $variant($key));
+    };
+    (@serialize_var $buf:expr, Option($name:ident) $variant:ident($key:expr, $_:expr)) => {
+        if let Some($name) = $name {
+            ir!(@serialize_var_inner $buf, $name $variant($key));
+        }
+    };
+    (@serialize_var $buf:expr, Vec($name:ident) $variant:ident($key:expr, $_:expr)) => {
+        for $name in $name.iter() {
+            ir!(@serialize_var_inner $buf, $name $variant($key));
+        }
+    };
+    (@serialize_var_inner $buf:expr, $name:ident Pair($key:expr)) => {
+        $buf.write_all($key.as_bytes())?;
+        $buf.write_all(b"=")?;
+        $crate::ast::serialize::SerializeToOud::serialize_oud_to($name, $buf)?;
+        $buf.write_all(b"\n")?;
+    };
+    (@serialize_var_inner $buf:expr, $name:ident Object($key:expr)) => {
+        $buf.write_all($key.as_bytes())?;
+        $buf.write_all(b".\n")?;
+        $crate::ast::serialize::SerializeToOud::serialize_oud_to($name, $buf)?;
+        $buf.write_all(b".\n")?;
+    };
 }
 
 /// Defines an enum. Each variant corresponds to a string
@@ -209,6 +236,16 @@ macro_rules! ir_enum {
                     &[$($key),*],
                     s.to_string(),
                 ))
+            }
+        }
+        impl $crate::ast::serialize::SerializeToOud for $IrName {
+            fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+                $(
+                    if *self == Self::$Variant {
+                        return buf.write_all($key.as_bytes());
+                    }
+                )*
+                unreachable!()
             }
         }
     };

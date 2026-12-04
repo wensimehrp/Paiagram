@@ -10,8 +10,9 @@ pub use serialize::SerializeToOud;
 use smallvec::SmallVec;
 
 use crate::ir::{ParseIrError, ParseIrErrorKind};
+
 mod iter;
-mod serialize;
+pub mod serialize;
 
 pub(crate) type AstStr<'a> = Cow<'a, str>;
 

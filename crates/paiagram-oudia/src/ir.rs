@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use crate::ast::{Ast, AstStr, QueryOud};
+use crate::ast::{Ast, AstStr, QueryOud, SerializeToOud};
 use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, parse_timetable_entries};
 
 pub(crate) mod error;
@@ -100,6 +100,25 @@ fn parse_trips<'a>(ast: &[Ast<'a>]) -> Result<Vec<Trip>> {
         .collect::<Result<_>>()
 }
 
+impl SerializeToOud for &Vec<Trip> {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        buf.write_all(b"Kudari.\n")?;
+        for trip in self.iter().filter(|trip| trip.direction == Direction::Outbound) {
+            buf.write_all(b"Ressya.\n")?;
+            SerializeToOud::serialize_oud_to(trip, buf)?;
+            buf.write_all(b".\n")?;
+        }
+        buf.write_all(b".\n")?;
+        buf.write_all(b"Nobori.\n")?;
+        for trip in self.iter().filter(|trip| trip.direction == Direction::Inbound) {
+            buf.write_all(b"Ressya.\n")?;
+            SerializeToOud::serialize_oud_to(trip, buf)?;
+            buf.write_all(b".\n")?
+        }
+        buf.write_all(b".\n")
+    }
+}
+
 ir! {
     Diagram;
     name:  Ident(EcoString) => Pair("DiaName", first_str),
@@ -147,23 +166,27 @@ ir! {
     number:              Option(EcoString) => Pair("Gousuu", first_str),
     service_class_index: Option(usize)     => Pair("Syubetsu", first_str_parse),
     comment:             Option(EcoString) => Pair("Bikou", first_str),
-    timetable: Ident(Vec<TimetableEntry>)  => Custom(parse_timetable_entries),
+    timetable:  Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
 }
 
 #[cfg(test)]
 mod test {
     use super::*;
     use crate::ast::ObjectBody;
+    fn print<T>(src: &str, stuff: Result<T>) -> T {
+        match stuff {
+            Ok(t) => t,
+            Err(e) => panic!("{}", e.display(src)),
+        }
+    }
     #[test]
-    fn one() {
+    fn round_trip() {
         let f = include_str!("../test/sample.oud2");
         let ast = ObjectBody::try_from(f).unwrap();
-        match Root::try_from(ast.as_slice()) {
-            Ok(root) => {
-                dbg!(root);
-                // dbg!(root.route.stations);
-            }
-            Err(e) => panic!("{}", e.display(f)),
-        }
+        let root1 = print(f, Root::try_from(ast.as_ref()));
+        let str = root1.to_oud_string().unwrap();
+        let ast = ObjectBody::try_from(str.as_ref()).unwrap();
+        let root2 = print(&str, Root::try_from(ast.as_ref()));
+        assert_eq!(root1, root2)
     }
 }

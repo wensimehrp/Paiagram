@@ -5,7 +5,7 @@ use std::str::FromStr;
 use thiserror::Error;
 
 use crate::Time;
-use crate::ast::Ast;
+use crate::ast::{Ast, SerializeToOud};
 use crate::ir::macros::ir_enum;
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 use crate::time::ParseTimeError;
@@ -13,6 +13,12 @@ use crate::time::ParseTimeError;
 /// Color in RGB
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color(pub [u8; 3]);
+
+impl SerializeToOud for Color {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        write!(buf, "00{:02X}{:02X}{:02X}", self.0[2], self.0[1], self.0[0])
+    }
+}
 
 impl FromStr for Color {
     type Err = ParseIntError;
@@ -166,4 +172,59 @@ pub fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, Parse
     //     });
     // }
     Ok(times)
+}
+
+impl SerializeToOud for &Vec<TimetableEntry> {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        let Some((first, rest)) = self.split_first() else { return Ok(()) };
+        buf.write_all(b"EkiJikoku=")?;
+        first.serialize_oud_to(buf)?;
+        for it in rest {
+            buf.write_all(b",")?;
+            it.serialize_oud_to(buf)?;
+        }
+        buf.write_all(b"\n")
+    }
+}
+
+impl SerializeToOud for TimetableEntry {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        let Self { service_mode, arrival_time, departure_time, track_index } = self;
+
+        // If it's a default NoOperation with no times or track, serialize as empty
+        if *service_mode == ServiceMode::NoOperation
+            && arrival_time.is_none()
+            && departure_time.is_none()
+            && track_index.is_none()
+        {
+            return Ok(());
+        }
+
+        write!(buf, "{}", service_mode.clone() as u32)?;
+
+        match (arrival_time, departure_time) {
+            (Some(arr), Some(dep)) => {
+                buf.write_all(b";")?;
+                arr.serialize_oud_to(buf)?;
+                buf.write_all(b"/")?;
+                dep.serialize_oud_to(buf)?;
+            }
+            (Some(arr), None) => {
+                buf.write_all(b";")?;
+                arr.serialize_oud_to(buf)?;
+                buf.write_all(b"/")?;
+            }
+            (None, Some(dep)) => {
+                buf.write_all(b";")?;
+                dep.serialize_oud_to(buf)?;
+            }
+            (None, None) => {}
+        }
+
+        if let Some(track) = track_index {
+            write!(buf, "${}", track)?;
+        }
+
+        Ok(())
+    }
 }
