@@ -54,7 +54,7 @@ pub enum ServiceMode {
 pub enum ParseServiceModeError {
     #[error("Failed to parse integer: {0}")]
     ParseIntError(#[from] ParseIntError),
-    #[error("Invalid value. Expected 1, 2, or 3, got {0}")]
+    #[error("Invalid value. Expected 0, 1, 2, or 3, got {0}")]
     InvalidValue(u32),
 }
 
@@ -66,6 +66,7 @@ impl FromStr for ServiceMode {
             0 => Ok(Self::NoOperation),
             1 => Ok(Self::Stop),
             2 => Ok(Self::Pass),
+            3 => Ok(Self::NoOperation),
             val => Err(ParseServiceModeError::InvalidValue(val)),
         }
     }
