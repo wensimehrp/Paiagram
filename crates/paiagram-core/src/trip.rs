@@ -34,6 +34,18 @@ impl TravelMode {
             Self::Flexible => "O".into(),
         }
     }
+    pub fn at(self) -> Option<TimetableTime> {
+        if let Self::At(t) = self { Some(t) } else { None }
+    }
+    pub fn at_mut(&mut self) -> Option<&mut TimetableTime> {
+        if let Self::At(t) = self { Some(t) } else { None }
+    }
+    pub fn _for(self) -> Option<TDuration> {
+        if let Self::For(d) = self { Some(d) } else { None }
+    }
+    pub fn for_mut(&mut self) -> Option<&mut TDuration> {
+        if let Self::For(d) = self { Some(d) } else { None }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize, Copy, Debug, PartialEq, Hash)]
@@ -78,8 +90,13 @@ pub struct TripSchedule {
 }
 
 impl TripSchedule {
-    /// Create a new trip schedule
+    /// Create a new, normalized trip schedule.
     pub fn new(entries: EcoVec<TEntry>) -> Self {
+        Self { entries }.normalized()
+    }
+
+    /// Create a new, unnormalized trip schedule.
+    pub fn new_unnormalized(entries: EcoVec<TEntry>) -> Self {
         Self { entries }
     }
 
@@ -220,6 +237,25 @@ impl TripSchedule {
     /// Push a new entry into the schedule, given the id.
     pub fn insert(&mut self, idx: usize, entry: TEntry) {
         self.entries.insert(idx, entry);
+    }
+
+    /// Normalize entries in the trip schedule
+    pub fn normalized(mut self) -> Self {
+        self.entries
+            .make_mut()
+            .iter_mut()
+            .flat_map(|ent| {
+                [ent.arr_or_pass.at_mut(), ent.dep.as_mut().and_then(TravelMode::at_mut)]
+            })
+            .flatten()
+            .reduce(|latest_time, curr_time| {
+                // don't touch latest time...
+                while *curr_time < *latest_time {
+                    *curr_time += TDuration::from_hms(24, 0, 0);
+                }
+                curr_time
+            });
+        self
     }
 }
 
