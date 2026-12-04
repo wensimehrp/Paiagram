@@ -1,10 +1,11 @@
 [package]
 name = "paiagram-oudia"
-version.workspace = true
+version = "0.2.0"  # this crate is versioned separately
 edition.workspace = true
-description = "Utility for parsing .oud and .oud2 formats."
+description = "Fast \"little copy\" crate for parsing .oud and .oud2 files."
 repository.workspace = true
 license.workspace = true
+keywords = ["oud", "oudia", "oudiasecond"]
 exclude = ["test/*"]
 
 [package.metadata.docs.rs]
