@@ -240,12 +240,10 @@ macro_rules! ir_enum {
         }
         impl $crate::ast::serialize::SerializeToOud for $IrName {
             fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-                $(
-                    if *self == Self::$Variant {
-                        return buf.write_all($key.as_bytes());
-                    }
-                )*
-                unreachable!()
+                let key = match self { $(
+                    Self::$Variant => $key,
+                )* };
+                buf.write_all(key.as_bytes())
             }
         }
     };
