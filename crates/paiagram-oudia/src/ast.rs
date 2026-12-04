@@ -5,7 +5,7 @@ use std::borrow::Cow;
 pub use iter::QueryOud;
 use logos::{Lexer, Logos, Span};
 pub use serialize::SerializeToOud;
-use smallvec2::SmallVec;
+use smallvec::SmallVec;
 
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 mod iter;

@@ -9,7 +9,7 @@ use crate::ast::Ast;
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 use crate::time::ParseTimeError;
 
-/// Color in RGBA
+/// Color in RGB
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color(pub [u8; 3]);
 

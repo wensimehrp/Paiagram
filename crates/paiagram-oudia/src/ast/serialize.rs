@@ -14,15 +14,6 @@ pub trait SerializeToOud {
         // SAFETY: AST string slices only store UTF-8
         Ok(unsafe { String::from_utf8_unchecked(buf) })
     }
-    /// Serialize the content and encode it as Shift-JIS. Note that this
-    /// method returns a [`Vec<u8>`], since standard [`String`] only holds UTF-8
-    /// encoded info.
-    fn to_shift_jis_string(&self) -> io::Result<Vec<u8>> {
-        use encoding_rs::SHIFT_JIS;
-        let s = self.to_oud_string()?;
-        let (data, ..) = SHIFT_JIS.encode(&s);
-        Ok(data.to_vec())
-    }
 }
 
 impl<'a> SerializeToOud for Ast<'a> {

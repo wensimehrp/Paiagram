@@ -3,13 +3,10 @@ use std::fmt::{Debug, Display};
 use std::num::ParseIntError;
 
 use derive_more::{Add, AddAssign, Sub, SubAssign};
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// A Time
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Add, AddAssign, Sub, SubAssign, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Time(i32);
 
 impl Debug for Time {
