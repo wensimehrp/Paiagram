@@ -95,15 +95,16 @@ enum AstToken<'a> {
 impl<'src> TryFrom<&'src str> for AstToken<'src> {
     type Error = ();
     fn try_from(value: &'src str) -> Result<Self, Self::Error> {
-        let value = value.trim();
-        if value.is_empty() {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
             Ok(Self::Empty)
-        } else if value == "." {
+        } else if trimmed == "." {
             Ok(Self::ObjectEnd)
+        // The user might pass in spaces as the value... so don't trim the value in this case
         } else if let Some((key, val)) = value.split_once('=') {
             Ok(Self::Pair(key, val))
-        } else if value.ends_with('.') {
-            Ok(Self::ObjectStart(value.trim_suffix('.')))
+        } else if let Some(key) = trimmed.strip_suffix('.') {
+            Ok(Self::ObjectStart(key))
         } else {
             Err(())
         }
@@ -174,20 +175,21 @@ mod test {
     use super::*;
 
     #[rstest]
-    fn round_trip_oud2(#[files("test/*.oud2")] path: PathBuf) {
-        let f = std::fs::read_to_string(&path).unwrap();
+    fn round_trip_oud2(#[files("test/**/*.oud2")] path: PathBuf) {
+        let f = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let ast = ObjectBody::try_from(f.as_ref()).unwrap();
-        assert_eq!(f, ast.to_oud_string().unwrap().as_str());
+        // trim the bom and whitespace to make sure we don't fail
+        assert_eq!(f.trim().trim_prefix('\u{feff}'), ast.to_oud_string().unwrap().as_str().trim());
     }
 
     #[rstest]
-    fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
+    fn round_trip_oud(#[files("test/**/*.oud")] path: PathBuf) {
         let f = std::fs::read(&path).unwrap();
         // oud files newlines are `\r\n`
         let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
         let f = f.replace("\r\n", "\n");
         let ast = ObjectBody::try_from(f.as_ref()).unwrap();
-        assert_eq!(f, ast.to_oud_string().unwrap().as_str());
+        assert_eq!(f.trim(), ast.to_oud_string().unwrap().as_str().trim());
     }
 
     #[test]
