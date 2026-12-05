@@ -162,10 +162,11 @@ mod test {
     }
 
     #[rstest]
-    #[ignore = "Not passing because /r/n vs /n"]
     fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
         let f = std::fs::read(&path).unwrap();
+        // oud files newlines are `\r\n`
         let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
+        let f = f.replace("\r\n", "\n");
         let ast = ObjectBody::try_from(f.as_ref()).unwrap();
         assert_eq!(f, ast.to_oud_string().unwrap().as_str());
     }
