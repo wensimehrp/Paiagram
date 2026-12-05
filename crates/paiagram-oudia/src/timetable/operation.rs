@@ -259,7 +259,8 @@ op! {
     ContinueFromExternalRoute {
         external_station_index: usize,
         external_route_departure_time: Time,
-        curr_station_arrival_time: Time,
+        curr_station_arrival_time: Option<Time>,
+        in_out_link_code: EcoString,
         block_names: Vec<EcoString>,
     } = 4,
     ContinuePreviousBlocks {
@@ -299,8 +300,9 @@ op! {
     } = 3,
     ContinueToExternalRoute {
         external_station_index: usize,
-        curr_station_departure_time: Time,
+        curr_station_departure_time: Option<Time>,
         external_route_arrival_time: Time,
+        in_out_link_code: EcoString,
     } = 4,
     ContinueToNextBlocks {
         continue_time: Option<Time>,
