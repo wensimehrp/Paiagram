@@ -32,15 +32,21 @@ impl<'a> Ast<'a> {
             Self::Pair(key, ..) | Self::Object(key, ..) => key,
         }
     }
+    /// Returns the span of this AST node.
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::Pair(_, span, _) | Self::Object(_, span, _) => span.clone(),
+        }
+    }
     /// Returns `Some(..)` if the AST node is a [`Ast::Pair`];
     /// None if the node is a [`Ast::Object`].
-    pub fn pair(&self) -> Option<(&AstStr<'a>, &AstStr<'a>)> {
-        if let Self::Pair(k, _, v) = &self { Some((k, v)) } else { None }
+    pub fn pair(&self) -> Option<(&str, Option<Span>, &str)> {
+        if let Self::Pair(k, span, v) = &self { Some((k, span.clone(), v)) } else { None }
     }
     /// Returns `Some(..)` if the AST node is a [`Ast::Object`];
     /// None if the node is a [`Ast::Pair`].
-    pub fn object(&self) -> Option<(&AstStr<'a>, &ObjectBody<'a>)> {
-        if let Self::Object(k, _, v) = &self { Some((k, v)) } else { None }
+    pub fn object(&self) -> Option<(&str, Option<Span>, &ObjectBody<'a>)> {
+        if let Self::Object(k, span, v) = &self { Some((k, span.clone(), v)) } else { None }
     }
     /// Creates an owned version of the AST
     pub fn to_owned(&self) -> Ast<'static> {
@@ -207,6 +213,6 @@ Evil
     #[test]
     fn extra_empty_line() {
         let f = "Evil.\n\n\n\n\n.";
-        let ast = ObjectBody::try_from(f).unwrap();
+        ObjectBody::try_from(f).unwrap();
     }
 }
