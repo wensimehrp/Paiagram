@@ -13,7 +13,7 @@ use crate::ast::{Ast, AstStr};
 #[allow(dead_code)]
 pub enum AstAccessMode<'ast, 'src, T> {
     /// Access all [`Ast::Pair`]s with key defined in the first field, then parse it.
-    Pair(&'static str, fn(&'ast [AstStr<'src>]) -> Result<T>),
+    Pair(&'static str, fn(&'src str) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then parse it.
     Object(&'static str, fn(&'ast [Ast<'src>]) -> Result<T>),
     /// Access all [`Ast::Object`]s with key defined in the first field, then filter

@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use crate::ast::{Ast, AstStr, QueryOud, SerializeToOud};
+use crate::ast::{Ast, QueryOud, SerializeToOud};
 use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, parse_timetable_entries};
 
 pub(crate) mod error;
@@ -14,23 +14,22 @@ pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
 use macros::{AstAccessMode, IrFieldMode, ir, ir_enum};
 
 /// Extract the first string slice
-fn first_str<'a>(strs: &[AstStr<'a>]) -> Result<EcoString> {
-    strs.first().map(ToEcoString::to_eco_string).ok_or(ParseIrErrorKind::MissingData.into())
+fn first_str(str: &str) -> Result<EcoString> {
+    Ok(str.to_eco_string())
 }
 
 /// Extract the first string slice and run [`str::parse`] on the string value.
-fn first_str_parse<'a, T>(strs: &[AstStr<'a>]) -> Result<T>
+fn first_str_parse<T>(str: &str) -> Result<T>
 where
     T: FromStr,
     <T as FromStr>::Err: Into<ParseIrErrorKind>,
 {
-    let s = first_str(strs)?;
-    s.parse::<T>().map_err(Into::into).map_err(Into::into)
+    str.parse::<T>().map_err(Into::into).map_err(Into::into)
 }
 
 /// Extract the first string and parse it as a boolean. Treats any nonzero values as true.
-fn first_bool(strs: &[AstStr]) -> Result<bool> {
-    Ok(first_str(strs).map_or(false, |s| s != "0"))
+fn first_bool(str: &str) -> Result<bool> {
+    Ok(str != "0" && str != "")
 }
 
 ir! {

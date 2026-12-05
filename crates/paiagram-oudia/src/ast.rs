@@ -7,7 +7,6 @@ use std::borrow::Cow;
 pub use iter::QueryOud;
 use logos::{Lexer, Logos, Span};
 pub use serialize::SerializeToOud;
-use smallvec::SmallVec;
 
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 
@@ -20,7 +19,7 @@ pub(crate) type AstStr<'a> = Cow<'a, str>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ast<'a> {
     /// A simple key-values pair.
-    Pair(AstStr<'a>, Option<Span>, SmallVec<AstStr<'a>, 1>),
+    Pair(AstStr<'a>, Option<Span>, AstStr<'a>),
     /// A node that contains multiple AST nodes. Name inspired by JavaScript.
     Object(AstStr<'a>, Option<Span>, ObjectBody<'a>),
 }
@@ -34,7 +33,7 @@ impl<'a> Ast<'a> {
     }
     /// Returns `Some(..)` if the AST node is a [`Ast::Pair`];
     /// None if the node is a [`Ast::Object`].
-    pub fn pair(&self) -> Option<(&AstStr<'a>, &SmallVec<AstStr<'a>, 1>)> {
+    pub fn pair(&self) -> Option<(&AstStr<'a>, &AstStr<'a>)> {
         if let Self::Pair(k, _, v) = &self { Some((k, v)) } else { None }
     }
     /// Returns `Some(..)` if the AST node is a [`Ast::Object`];
@@ -45,11 +44,9 @@ impl<'a> Ast<'a> {
     /// Creates an owned version of the AST
     pub fn to_owned(&self) -> Ast<'static> {
         match self {
-            Ast::Pair(key, _, val) => Ast::Pair(
-                Cow::Owned(key.to_string()),
-                None,
-                val.iter().map(ToString::to_string).map(Cow::Owned).collect(),
-            ),
+            Ast::Pair(key, _, val) => {
+                Ast::Pair(Cow::Owned(key.to_string()), None, Cow::Owned(val.to_string()))
+            }
             Ast::Object(key, _, val) => {
                 Ast::Object(Cow::Owned(key.to_string()), None, val.to_owned())
             }
@@ -109,11 +106,7 @@ fn parse_object_content<'source>(
             Ok(AstToken::Pair(key_val)) => {
                 // SAFETY: Pair always contain an equal sign
                 let (key, val) = key_val.split_once('=').unwrap();
-                acc.push(Ast::Pair(
-                    key.into(),
-                    Some(span.clone()),
-                    val.split(",").map(Cow::from).collect(),
-                ));
+                acc.push(Ast::Pair(key.into(), Some(span.clone()), val.into()));
             }
             Ok(AstToken::ObjectEnd) => {
                 if is_root {

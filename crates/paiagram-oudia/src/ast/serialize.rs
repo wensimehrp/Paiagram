@@ -35,13 +35,7 @@ impl<'a> SerializeToOud for Ast<'a> {
             Self::Pair(key, _, val) => {
                 buf.write_all(key.as_bytes())?;
                 buf.write_all(b"=")?;
-                if let Some((first, rest)) = val.split_first() {
-                    buf.write_all(first.as_bytes())?;
-                    for r in rest {
-                        buf.write_all(b",")?;
-                        buf.write_all(r.as_bytes())?;
-                    }
-                }
+                buf.write_all(val.as_bytes())?;
                 buf.write_all(b"\n")?;
             }
         }

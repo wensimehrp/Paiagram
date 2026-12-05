@@ -158,7 +158,7 @@ pub fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, Parse
         })?;
     #[allow(unused_mut)]
     let mut times = times
-        .iter()
+        .split(',')
         .map(|s| TimetableEntry::from_str(s))
         .collect::<std::result::Result<_, _>>()
         .map_err(ParseIrErrorKind::from)?;
