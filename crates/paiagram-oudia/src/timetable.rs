@@ -9,7 +9,7 @@ use operation::Operation;
 use thiserror::Error;
 
 use crate::Time;
-use crate::ast::{Ast, SerializeToOud};
+use crate::ast::Ast;
 use crate::ir::macros::{ir, ir_enum};
 use crate::ir::{ParseIrError, ParseIrErrorKind, first_bool, first_str, first_str_parse};
 use crate::time::ParseTimeError;
@@ -18,27 +18,6 @@ use crate::timetable::operation::{ArrivalOp, DepartureOp, OpType, ParseOperation
 mod op_field_type;
 pub mod operation;
 mod serialize;
-
-/// Color in RGB
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Color(pub [u8; 3]);
-
-impl SerializeToOud for Color {
-    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        write!(buf, "00{:02X}{:02X}{:02X}", self.0[2], self.0[1], self.0[0])
-    }
-}
-
-impl FromStr for Color {
-    type Err = ParseIntError;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let bgr = u32::from_str_radix(s, 16)?;
-        let r = (bgr >> 00 & 0xff) as u8;
-        let g = (bgr >> 08 & 0xff) as u8;
-        let b = (bgr >> 16 & 0xff) as u8;
-        Ok(Color([r, g, b]))
-    }
-}
 
 ir_enum! {
     Direction;
@@ -254,7 +233,7 @@ fn locate_hierarchy_target<'ir>(
 ir! {
     Trip;
     direction:           Ident(Direction)  => Pair("Houkou", first_str_parse),
-    service_class_index: Option(usize)     => Pair("Syubetsu", first_str_parse),
+    service_class_idx:   Option(usize)     => Pair("Syubetsu", first_str_parse),
     /// Operational call sign. E.g. "M1123", "L357".
     call_sign:           Option(EcoString) => Pair("Ressyabangou", first_str),
     /// Name for passenger train. E.g. "Azusa", "Hikari", "Kodama".

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use std::num::ParseIntError;
 use std::str::FromStr;
 
+use crate::Time;
 use crate::ast::{Ast, SerializeToOud};
 use crate::diagram::Diagram;
-use crate::timetable::{Color, Direction, Trip};
+use crate::timetable::{Direction, Trip};
 
 pub(crate) mod error;
 pub(crate) mod macros;
@@ -33,6 +35,27 @@ pub(crate) fn first_bool(s: &str) -> Result<bool> {
     Ok(s != "0" && s != "")
 }
 
+/// Color in RGB
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Color(pub [u8; 3]);
+
+impl SerializeToOud for Color {
+    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
+        write!(buf, "00{:02X}{:02X}{:02X}", self.0[2], self.0[1], self.0[0])
+    }
+}
+
+impl FromStr for Color {
+    type Err = ParseIntError;
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        let bgr = u32::from_str_radix(s, 16)?;
+        let r = (bgr >> 00 & 0xff) as u8;
+        let g = (bgr >> 08 & 0xff) as u8;
+        let b = (bgr >> 16 & 0xff) as u8;
+        Ok(Color([r, g, b]))
+    }
+}
+
 ir! {
     Root;
     file_type: Ident(EcoString)  => Pair("FileType", first_str),
@@ -42,11 +65,14 @@ ir! {
 
 ir! {
     Route;
-    name:            Ident(EcoString)  => Pair("Rosenmei", first_str),
-    stations:        Vec(Station)      => Object("Eki", Station::try_from),
-    service_classes: Vec(ServiceClass) => Object("Ressyasyubetsu", ServiceClass::try_from),
-    diagrams:        Vec(Diagram)      => Object("Dia", Diagram::try_from),
-    comment:         Option(EcoString) => Pair("Comment", first_str),
+    name:                Ident(EcoString)  => Pair("Rosenmei", first_str),
+    outbound_short_name: Option(EcoString) => Pair("KudariDiaAlias", first_str),
+    inbound_short_name:  Option(EcoString) => Pair("NoboriDiaAlias", first_str),
+    start_time:          Option(Time)      => Pair("KitenJikoku", first_str_parse),
+    stations:            Vec(Station)      => Object("Eki", Station::try_from),
+    service_classes:     Vec(ServiceClass) => Object("Ressyasyubetsu", ServiceClass::try_from),
+    diagrams:            Vec(Diagram)      => Object("Dia", Diagram::try_from),
+    comment:             Option(EcoString) => Pair("Comment", first_str),
 }
 
 ir_enum! {
@@ -67,10 +93,14 @@ ir_enum! {
 
 ir! {
     Station;
-    name:           Ident(EcoString)                   => Pair("Ekimei", first_str),
-    scale:          Ident(StationSize)                 => Pair("Ekikibo", first_str_parse),
+    name:                       Ident(EcoString)   => Pair("Ekimei", first_str),
+    timetable_short_name:       Option(EcoString)  => Pair("EkimeiJikokuRyaku", first_str),
+    diagram_short_name:         Option(EcoString)  => Pair("EkimeiDiaRyaku", first_str),
+    scale:                      Ident(StationSize) => Pair("Ekikibo", first_str_parse),
+    outbound_default_track_idx: Option(usize)      => Pair("DownMain", first_str_parse),
+    inbound_default_track_idx:  Option(usize)      => Pair("UpMain", first_str_parse),
     tracks:         Vec(Track) => ObjectHierarchy(&["EkiTrack2Cont", "EkiTrack2"], Track::try_from),
-    timetable_mode: Ident(StationTimetableMode)        => Pair("Ekijikokukeisiki", first_str_parse),
+    timetable_mode: Ident(StationTimetableMode)  => Pair("Ekijikokukeisiki", first_str_parse),
 }
 
 ir! {
@@ -88,13 +118,25 @@ ir_enum! {
     DashDot => "SenStyle_Ittensasen",
 }
 
+ir_enum! {
+    StopMarkDrawMode;
+    DrawOnStop => "EStopMarkDrawType_DrawOnStop",
+    Nothing    => "EStopMarkDrawType_Nothing",
+    DrawOnPass => "EStopMarkDrawType_DrawOnPass",
+}
+
 ir! {
     ServiceClass;
     name:                 Ident(EcoString)        => Pair("Syubetsumei", first_str),
     short_name:           Option(EcoString)       => Pair("Ryakusyou", first_str),
     timetable_text_color: Ident(Color)            => Pair("JikokuhyouMojiColor", first_str_parse),
+    timetable_font_idx:   Option(usize)           => Pair("JikokuhyouFontIndex", first_str_parse),
     diagram_line_color:   Ident(Color)            => Pair("DiagramSenColor", first_str_parse),
     diagram_line_style:   Ident(DiagramLineStyle) => Pair("DiagramSenStyle", first_str_parse),
+    diagram_line_is_bold: Default(bool, || false) => Pair("DiagramSenIsBold", first_bool),
+    stop_mark_draw_mode:  Default(StopMarkDrawMode, || StopMarkDrawMode::DrawOnStop)
+                       => Pair("StopMarkDrawType", first_str_parse),
+    parent_service_class_idx: Option(usize) => Pair("ParentSyubetsuIndex", first_str_parse),
     is_hidden:            Default(bool, || false) => Pair("Hidden", first_bool)
 }
 

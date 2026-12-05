@@ -3,6 +3,7 @@ use std::num::ParseIntError;
 use thiserror::Error;
 
 use crate::ast::Span;
+use crate::time::ParseTimeError;
 use crate::timetable::{ParseServiceModeError, ParseTimetableEntryError};
 
 #[derive(Error, Debug)]
@@ -85,6 +86,8 @@ pub enum ParseIrErrorKind {
     ParseAstError(String),
     #[error("Failed to parse enum: expected one of {0:?}, got {1}")]
     ParseEnumError(&'static [&'static str], String),
+    #[error("Failed to parse time: {0}")]
+    ParseTimeError(#[from] ParseTimeError),
 }
 
 impl From<ParseIrErrorKind> for ParseIrError {

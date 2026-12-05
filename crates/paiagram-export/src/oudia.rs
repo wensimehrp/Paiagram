@@ -35,6 +35,9 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
         file_type: "OuDiaSecond.1.16".into(),
         route: Route {
             name: route.name.clone(),
+            outbound_short_name: None,
+            inbound_short_name: None,
+            start_time: None,
             stations: Vec::new(),
             service_classes: Vec::new(),
             diagrams: Vec::new(),

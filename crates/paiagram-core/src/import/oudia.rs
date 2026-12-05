@@ -98,7 +98,7 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
                 name: trip.call_sign.as_ref().cloned().unwrap_or_default(),
                 schedule: TripSchedule::new(schedule),
                 service_class: trip
-                    .service_class_index
+                    .service_class_idx
                     .and_then(|idx| service_class_lookup.get(idx).copied()),
                 vehicles: SmallVec::new(),
             }),
