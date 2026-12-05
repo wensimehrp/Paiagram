@@ -96,6 +96,7 @@ fn parse_trips<'a>(ast: &[Ast<'a>]) -> Result<Vec<Trip>> {
         .filter(|node| matches!(node.key(), "Nobori" | "Kudari"))
         .query_all("Ressya")
         .filter_map(Ast::object)
+        .filter(|(.., v)| !v.is_empty()) // Empty Ressya are allowed. We filter them out
         .map(|(_, line_span, v)| {
             Trip::try_from(v.as_slice()).map_err(|e| e.populate::<Trip>("", line_span))
         })

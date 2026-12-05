@@ -170,8 +170,7 @@ fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, ParseIrEr
     let times = ast
         .iter()
         .filter_map(Ast::pair)
-        .filter_map(|(k, _, v)| (k == "EkiJikoku").then_some(v))
-        .next()
+        .find_map(|(k, _, v)| (k == "EkiJikoku").then_some(v))
         .ok_or(ParseIrError {
             ir_struct: Some(std::any::type_name::<TimetableEntry>()),
             field: Some("timetable"),

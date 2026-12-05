@@ -7,8 +7,8 @@ result
 *.oud2
 *.oud
 # oud test cases
-!crates/paiagram-oudia/test/*.oud
-!crates/paiagram-oudia/test/*.oud2
+!crates/paiagram-oudia/test/**/*.oud
+!crates/paiagram-oudia/test/**/*.oud2
 *.paia
 *.ron
 *.pyetgr
