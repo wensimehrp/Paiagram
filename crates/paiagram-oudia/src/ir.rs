@@ -128,11 +128,9 @@ ir! {
 }
 
 impl<'dia> Diagram {
-    /// Given the list of stations, return an iterator that produces (&[`Trip`], iterator of
-    /// (&[`Station`], &[`TimetableEntry`]))
-    ///
-    /// Each item in the iterator is the schedule from the trip's view. Timetable entries with
-    /// [`ServiceMode::NoOperation`] are skipped.
+    /// Given the list of stations, return an iterator that produces the schedule from the trip's
+    /// view, i.e. (&[`Trip`], iterator of (&[`Station`], &[`TimetableEntry`])). Timetable entries
+    /// with [`ServiceMode::NoOperation`] are skipped.
     pub fn trip_views<'stn>(
         &'dia self,
         stations: &'stn [Station],
@@ -154,6 +152,15 @@ impl<'dia> Diagram {
             )
         })
     }
+    // /// Given the list of stations, return an iterator that produces each block and their "path"
+    // /// through trips.
+    // pub fn block_views<'stn>(
+    //     &'dia self,
+    //    _stations: &'stn [Station],
+    // ) -> impl Iterator<
+    //     Item = impl Iterator<Item = (Option<EcoString>, &'stn Station, &'dia TimetableEntry)>,
+    // > { unimplemented!(); vec![std::iter::empty()].into_iter()
+    // }
 }
 
 #[cfg(test)]
