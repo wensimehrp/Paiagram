@@ -2,10 +2,10 @@
 //! The AST is how the OuDia format is represented in the memory. It contains a central [`Ast`]
 //! type, as well as several helper methods that turn strings into [`Ast`], inspect the AST
 //! ([`QueryOud`], [`Ast::pair`], [`Ast::object`]), and serialize the AST ([`SerializeToOud`]) AST.
+use core::ops::Range;
 use std::borrow::Cow;
 
 pub use iter::QueryOud;
-use logos::{Lexer, Logos, Span};
 pub use serialize::SerializeToOud;
 
 use crate::ir::{ParseIrError, ParseIrErrorKind};
@@ -14,6 +14,7 @@ mod iter;
 pub mod serialize;
 
 pub(crate) type AstStr<'a> = Cow<'a, str>;
+pub(crate) type Span = Range<usize>;
 
 /// The AST in OuDia/OuDiaSecond save format.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,72 +74,84 @@ impl<'a> std::ops::Deref for ObjectBody<'a> {
 }
 
 /// Tokens used in OuDia/OuDiaSecond
-#[derive(Logos, Debug, PartialEq)]
-#[logos(skip r"[ \r\f\t]+")]
+#[derive(Debug, PartialEq)]
 enum AstToken<'a> {
     /// The start of a [`Ast::Object`]
-    #[regex(r"[A-Za-z0-9_]+\.", |lex| lex.slice().trim().trim_suffix("."))]
     ObjectStart(&'a str),
     /// A [`Ast::Pair`]
-    #[regex(r"[A-Za-z0-9_\.]+=[^\n]*", |lex| lex.slice().trim(), allow_greedy = true)]
-    Pair(&'a str),
+    Pair(&'a str, &'a str),
     /// The end of a [`Ast::Object`]
-    #[token(".")]
     ObjectEnd,
-    /// A literal linebreak
-    #[token("\n")]
-    Linebreak,
+    /// An empty line
+    Empty,
+}
+
+impl<'src> TryFrom<&'src str> for AstToken<'src> {
+    type Error = ();
+    fn try_from(value: &'src str) -> Result<Self, Self::Error> {
+        let value = value.trim();
+        if value.is_empty() {
+            Ok(Self::Empty)
+        } else if value == "." {
+            Ok(Self::ObjectEnd)
+        } else if let Some((key, val)) = value.split_once('=') {
+            Ok(Self::Pair(key, val))
+        } else if value.ends_with('.') {
+            Ok(Self::ObjectStart(value.trim_suffix('.')))
+        } else {
+            Err(())
+        }
+    }
 }
 
 /// Parse contents in a [`Ast::Object`] or the file root.
-fn parse_object_content<'source>(
+fn parse_object_content<'src>(
     is_root: bool,
-    lexer: &mut Lexer<'source, AstToken<'source>>,
-) -> Result<(Vec<Ast<'source>>, Span), (String, Span)> {
+    tokens: &mut impl Iterator<Item = (usize, &'src str)>,
+) -> Result<(Vec<Ast<'src>>, usize), (String, Span)> {
     let mut acc = Vec::new();
-    while let Some(token) = lexer.next() {
-        let span = lexer.span();
-        match token {
+    let mut curr_line = 0;
+    while let Some((new_line, s)) = tokens.next() {
+        curr_line = new_line;
+        match AstToken::try_from(s) {
             Ok(AstToken::ObjectStart(key)) => {
-                let (body, end_span) = parse_object_content(false, lexer)?;
-                acc.push(Ast::Object(key.into(), Some(span.start..end_span.end), ObjectBody(body)));
+                let (body, end_line) = parse_object_content(false, tokens)?;
+                acc.push(Ast::Object(key.into(), Some(curr_line..end_line), ObjectBody(body)));
             }
-            Ok(AstToken::Pair(key_val)) => {
-                // SAFETY: Pair always contain an equal sign
-                let (key, val) = key_val.split_once('=').unwrap();
-                acc.push(Ast::Pair(key.into(), Some(span.clone()), val.into()));
+            Ok(AstToken::Pair(key, val)) => {
+                acc.push(Ast::Pair(key.into(), Some(curr_line..curr_line), val.into()));
             }
             Ok(AstToken::ObjectEnd) => {
                 if is_root {
-                    return Err(("Unexpected end delimiter".into(), span));
+                    return Err(("Unexpected end delimiter".into(), curr_line..curr_line));
                 } else {
-                    return Ok((acc, span));
+                    return Ok((acc, curr_line));
                 }
             }
-            Ok(AstToken::Linebreak) => {
+            Ok(AstToken::Empty) => {
                 // do nothing
             }
-            Err(_) => return Err(("Unexpected token".into(), span)),
+            Err(()) => return Err((format!("Invalid token: {s}"), curr_line..curr_line)),
         }
     }
     if is_root {
         // Run out of tokens. Should be valid
-        Ok((acc, lexer.span()))
+        Ok((acc, curr_line))
     } else {
         // Not root and no tokens left
-        Err(("Unexpected end of input".into(), lexer.span()))
+        Err(("Unexpected end of input".into(), curr_line..curr_line))
     }
 }
 
 impl<'a> TryFrom<&'a str> for ObjectBody<'a> {
     type Error = ParseIrError;
     fn try_from(value: &'a str) -> Result<Self, Self::Error> {
-        let mut lexer = Lexer::new(value.trim_prefix('\u{feff}'));
-        parse_object_content(true, &mut lexer).map(|(body, _)| ObjectBody(body)).map_err(
-            |(msg, span)| ParseIrError {
+        let mut lines = value.trim_prefix('\u{feff}').lines().enumerate();
+        parse_object_content(true, &mut lines).map(|(body, _)| ObjectBody(body)).map_err(
+            |(msg, line_span)| ParseIrError {
                 ir_struct: Some("Abstract Syntax Tree"),
                 field: None,
-                span: Some(span.clone()),
+                line_span: Some(line_span),
                 source: ParseIrErrorKind::ParseAstError(msg),
             },
         )
@@ -169,5 +182,31 @@ mod test {
         let f = f.replace("\r\n", "\n");
         let ast = ObjectBody::try_from(f.as_ref()).unwrap();
         assert_eq!(f, ast.to_oud_string().unwrap().as_str());
+    }
+
+    #[test]
+    fn invalid_token() {
+        // raw strings are ugly...
+        let f = r#"Rosen.
+Foo=Bar
+Baz=Qux
+.
+Evil
+"#;
+        let ast = ObjectBody::try_from(f).unwrap_err();
+        println!("{}", ast.display(f));
+    }
+
+    #[test]
+    fn missing_final_closing_period() {
+        let f = "Evil.\nEvil.\nEvil.\nEvil.\n.\n.\n.";
+        let ast = ObjectBody::try_from(f).unwrap_err();
+        println!("{}", ast.display(f));
+    }
+
+    #[test]
+    fn extra_empty_line() {
+        let f = "Evil.\n\n\n\n\n.";
+        let ast = ObjectBody::try_from(f).unwrap();
     }
 }

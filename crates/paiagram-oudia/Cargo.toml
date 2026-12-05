@@ -16,7 +16,6 @@ all-features = true
 ecow.workspace = true
 either.workspace = true
 encoding_rs.workspace = true
-logos = "0.16.1"
 thiserror.workspace = true
 
 [dev-dependencies]

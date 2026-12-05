@@ -4649,7 +4649,6 @@ dependencies = [
  "ecow",
  "either",
  "encoding_rs",
- "logos",
  "pretty_assertions",
  "rstest",
  "thiserror 2.0.21",

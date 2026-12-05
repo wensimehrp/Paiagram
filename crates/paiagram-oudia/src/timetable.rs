@@ -153,7 +153,7 @@ pub fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, Parse
         .ok_or(ParseIrError {
             ir_struct: Some(std::any::type_name::<TimetableEntry>()),
             field: Some("arrival_time"),
-            span: None,
+            line_span: None,
             source: ParseIrErrorKind::MissingField,
         })?;
     #[allow(unused_mut)]

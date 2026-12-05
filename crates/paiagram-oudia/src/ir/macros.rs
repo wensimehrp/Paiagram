@@ -166,7 +166,7 @@ macro_rules! ir {
     (@finalize_var $name:ident Ident $_:ident)  => { let $name = $name.ok_or(ParseIrError {
         ir_struct: Some(std::any::type_name::<Self>()),
         field: Some(stringify!($name)),
-        span: None,
+        line_span: None,
         source: ParseIrErrorKind::MissingField,
     })?; };
     (@finalize_var $name:ident Default $_:ident $init:expr) => {

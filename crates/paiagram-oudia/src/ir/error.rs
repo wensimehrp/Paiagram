@@ -1,8 +1,8 @@
 use std::num::ParseIntError;
 
-use logos::Span;
 use thiserror::Error;
 
+use crate::ast::Span;
 use crate::timetable::{ParseServiceModeError, ParseTimetableEntryError};
 
 #[derive(Error, Debug)]
@@ -14,7 +14,7 @@ use crate::timetable::{ParseServiceModeError, ParseTimetableEntryError};
 pub struct ParseIrError {
     pub ir_struct: Option<&'static str>,
     pub field: Option<&'static str>,
-    pub span: Option<Span>,
+    pub line_span: Option<Span>,
     pub source: ParseIrErrorKind,
 }
 
@@ -24,7 +24,7 @@ impl ParseIrError {
         Self {
             ir_struct: self.ir_struct.or(Some(std::any::type_name::<T>())),
             field: self.field.or(Some(field)),
-            span: self.span.or(span),
+            line_span: self.line_span.or(span),
             source: self.source,
         }
     }
@@ -42,11 +42,16 @@ pub struct ParseIrErrorDisplay<'src, 'err> {
 
 impl<'src, 'err> std::fmt::Display for ParseIrErrorDisplay<'src, 'err> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(span) = self.err.span.clone()
-            && let Some(slice) = self.src.get(span.clone())
-        {
-            let line = self.src[..span.start].matches('\n').count() + 1;
-            writeln!(f, "Error: {}\nOn line {line} in input:\n{slice}", self.err)
+        if let Some(line_span) = self.err.line_span.clone() {
+            writeln!(
+                f,
+                "Error: {}\nOn line {} to {} in input:",
+                self.err, line_span.start, line_span.end
+            )?;
+            for line in self.src.lines().skip(line_span.start).take(line_span.count() + 1) {
+                writeln!(f, "{line}")?;
+            }
+            Ok(())
         } else {
             writeln!(f, "Error: {}", self.err)
         }
@@ -73,7 +78,7 @@ pub enum ParseIrErrorKind {
 
 impl From<ParseIrErrorKind> for ParseIrError {
     fn from(source: ParseIrErrorKind) -> Self {
-        Self { ir_struct: None, field: None, span: None, source }
+        Self { ir_struct: None, field: None, line_span: None, source }
     }
 }
 
