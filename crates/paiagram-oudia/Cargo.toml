@@ -1,6 +1,6 @@
 [package]
 name = "paiagram-oudia"
-version = "0.2.3"  # this crate is versioned separately
+version = "0.2.4"  # this crate is versioned separately
 edition.workspace = true
 description = "Fast \"little copy\" crate for parsing .oud and .oud2 files."
 repository.workspace = true
