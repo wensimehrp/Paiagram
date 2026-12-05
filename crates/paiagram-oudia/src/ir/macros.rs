@@ -50,7 +50,6 @@ pub enum IrFieldMode<T> {
 }
 
 /// Defines an intermediate representation (IR) chunk.
-#[macro_export]
 macro_rules! ir {
     {
         // IRs are named. Some of them may carry a lifetime to borrow from the AST.
@@ -77,7 +76,7 @@ macro_rules! ir {
         )* }
 
         impl<'ast, 'src: 'ast> TryFrom<&'ast [Ast<'src>]> for $IrName {
-            type Error = ParseIrError;
+            type Error = $crate::ir::error::ParseIrError;
             fn try_from(
                 ast: &'ast [Ast<'src>],
             ) -> std::result::Result<Self, Self::Error> {
@@ -139,7 +138,7 @@ macro_rules! ir {
         $FieldWrapper:ident ObjectHierarchy(&[$first_key:expr $(, $key:expr)* $(,)?], $func:expr)) => {
         if let Ast::Object(key, span, val) = $node && key == $first_key {
             use $crate::ast::QueryOud;
-            for (_, val) in val$(.query_all($key))*.filter_map(Ast::object) {
+            for (_, _, val) in val$(.query_all($key))*.filter_map(Ast::object) {
                 ir!(@if_arm_inner span.clone(), val.as_ref(), $name; $FieldWrapper $func);
             }
             continue;
@@ -164,12 +163,14 @@ macro_rules! ir {
 
     // finalize the variables
     (@finalize_var $name:ident Ident Custom($_:expr))    => {}; // do nothing
-    (@finalize_var $name:ident Ident $_:ident($key:expr, $__:expr))  => { let $name = $name.ok_or(ParseIrError {
-        ir_struct: Some(std::any::type_name::<Self>()),
-        field: Some(stringify!($name)),
-        line_span: None,
-        source: ParseIrErrorKind::MissingField($key),
-    })?; };
+    (@finalize_var $name:ident Ident $_:ident($key:expr, $__:expr))  => {
+        let $name = $name.ok_or($crate::ir::error::ParseIrError {
+            ir_struct: Some(std::any::type_name::<Self>()),
+            field: Some(stringify!($name)),
+            line_span: None,
+            source: $crate::ir::error::ParseIrErrorKind::MissingField($key),
+        })?;
+    };
     (@finalize_var $name:ident Default $_:ident($key:expr, $__:expr) $init:expr) => {
         let $name = $name.unwrap_or_else($init);
     };
@@ -177,6 +178,20 @@ macro_rules! ir {
     (@finalize_var $name:ident Option $_:ident($key:expr, $__:expr)) => {}; // do nothing
 
     // Serialize the variables
+    (@serialize_var
+        $buf:expr, $FieldWrapper:ident($name:ident)
+        ObjectHierarchy($keys:expr, $parse:expr)) => {
+        let (last, rest) = $keys.split_last().unwrap();
+        for key in rest {
+            $buf.write_all(key.as_bytes())?;
+            $buf.write_all(b".\n")?;
+        }
+        ir!(@serialize_var $buf, $FieldWrapper($name) Object(last, $parse));
+        for _ in rest {
+            $buf.write_all(b".\n")?;
+        }
+        // Object hierarchy is simply object with a cool wrapper
+    };
     (@serialize_var $buf:expr, Ident($name:ident) Custom($parse:expr)) => {
         $crate::ast::serialize::SerializeToOud::serialize_oud_to(&$name, $buf)?;
     };
@@ -211,7 +226,6 @@ macro_rules! ir {
 }
 
 /// Defines an enum. Each variant corresponds to a string
-#[macro_export]
 macro_rules! ir_enum {
     {
         $IrName:ident;

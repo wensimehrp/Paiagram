@@ -5,6 +5,7 @@ pub use ecow::EcoString;
 pub use time::Time;
 
 pub mod ast;
+pub mod diagram;
 pub mod ir;
 pub mod time;
 pub mod timetable;
