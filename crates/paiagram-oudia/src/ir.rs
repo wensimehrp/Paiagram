@@ -14,22 +14,23 @@ pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
 use macros::{AstAccessMode, IrFieldMode, ir, ir_enum};
 
 /// Extract the first string slice
-fn first_str(str: &str) -> Result<EcoString> {
-    Ok(str.to_eco_string())
+fn first_str(s: &str) -> Result<EcoString> {
+    Ok(s.to_eco_string())
 }
 
 /// Extract the first string slice and run [`str::parse`] on the string value.
-fn first_str_parse<T>(str: &str) -> Result<T>
+fn first_str_parse<T>(s: &str) -> Result<T>
 where
     T: FromStr,
     <T as FromStr>::Err: Into<ParseIrErrorKind>,
 {
-    str.parse::<T>().map_err(Into::into).map_err(Into::into)
+    s.parse::<T>().map_err(Into::into).map_err(Into::into)
 }
 
-/// Extract the first string and parse it as a boolean. Treats any nonzero values as true.
-fn first_bool(str: &str) -> Result<bool> {
-    Ok(str != "0" && str != "")
+/// Extract the string and parse it as a boolean. Treats any nonzero values as `true`.
+/// Empty values are treated as `false`.
+fn first_bool(s: &str) -> Result<bool> {
+    Ok(s != "0" && s != "")
 }
 
 ir! {

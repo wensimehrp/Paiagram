@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 use super::Result;
-use crate::ast::{Ast, AstStr};
+use crate::ast::Ast;
 
 /// How to access the AST to generate the value of type `T`. This enum is only for type checking,
 /// and will not be compiled into the final crate.
