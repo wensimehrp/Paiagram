@@ -83,10 +83,11 @@ macro_rules! ir {
             ) -> std::result::Result<Self, Self::Error> {
                 $(
                     // Type check the arguments so they match each access_mode in AstAccessMode
-                    let _: AstAccessMode<'ast, 'src, $FieldTy>
-                        = AstAccessMode::$access_mode($($args)*);
+                    let _: $crate::ir::macros::AstAccessMode<'ast, 'src, $FieldTy>
+                        = $crate::ir::macros::AstAccessMode::$access_mode($($args)*);
                     // check the access_modes are valid
-                    let _: IrFieldMode<$FieldTy> = IrFieldMode::$FieldWrapper$(($field_init))?;
+                    let _: $crate::ir::macros::IrFieldMode<$FieldTy>
+                        = $crate::ir::macros::IrFieldMode::$FieldWrapper$(($field_init))?;
                     // Make sure there's no accident bindings
                     ir!(@custom_must_be_identity $FieldWrapper $access_mode);
                     // Initialize the variable to be used in the loop.
@@ -95,7 +96,7 @@ macro_rules! ir {
                 for node in ast { $(
                     ir!(@if_arm node $field_name; $FieldWrapper $access_mode($($args)*));
                 )* }
-                $(ir!(@finalize_var $field_name $FieldWrapper $access_mode $($field_init)?);)*
+                $(ir!(@finalize_var $field_name $FieldWrapper $access_mode($($args)*) $($field_init)?);)*
                 Ok(Self {$($field_name,)*})
             }
         }
@@ -162,18 +163,18 @@ macro_rules! ir {
     };
 
     // finalize the variables
-    (@finalize_var $name:ident Ident Custom)    => {}; // do nothing
-    (@finalize_var $name:ident Ident $_:ident)  => { let $name = $name.ok_or(ParseIrError {
+    (@finalize_var $name:ident Ident Custom($_:expr))    => {}; // do nothing
+    (@finalize_var $name:ident Ident $_:ident($key:expr, $__:expr))  => { let $name = $name.ok_or(ParseIrError {
         ir_struct: Some(std::any::type_name::<Self>()),
         field: Some(stringify!($name)),
         line_span: None,
-        source: ParseIrErrorKind::MissingField,
+        source: ParseIrErrorKind::MissingField($key),
     })?; };
-    (@finalize_var $name:ident Default $_:ident $init:expr) => {
+    (@finalize_var $name:ident Default $_:ident($key:expr, $__:expr) $init:expr) => {
         let $name = $name.unwrap_or_else($init);
     };
-    (@finalize_var $name:ident Vec $_:ident)    => {}; // do nothing
-    (@finalize_var $name:ident Option $_:ident) => {}; // do nothing
+    (@finalize_var $name:ident Vec $_:ident($key:expr, $__:expr))    => {}; // do nothing
+    (@finalize_var $name:ident Option $_:ident($key:expr, $__:expr)) => {}; // do nothing
 
     // Serialize the variables
     (@serialize_var $buf:expr, Ident($name:ident) Custom($parse:expr)) => {
