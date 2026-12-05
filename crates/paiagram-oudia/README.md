@@ -8,13 +8,26 @@ Both OuDia and OuDiaSecond are popular railway scheduling tools used in Japan.
 This crate does not support parsing [WINDIA] files.
 
 The crate's main goal is to parse `.oud`/`.oud2` strings into human readable intermediate
-representation in plain, comprehensible English (as in the [`ir`] module), and to provide a friendly
-interface for interacting with those formats. The crate also provides serialization support from AST
-to `.oud`/`.oud2` strings.
+representation in simple, comprehensible English (as in the [`ir`] module), and to provide a
+friendly interface for interacting with those IRs, including rich error report. The crate also
+provides serialization support from AST and IR to `.oud`/`.oud2` strings.
 
 [OuDia]: https://web.archive.org/web/20240909024820/https://take-okm.a.la9.jp/oudia/index.html
 [OuDiaSecond]: http://oudiasecond.seesaa.net/
 [WINDIA]: https://www.vector.co.jp/soft/win31/home/se021682.html
+
+## Features
+
+This crate currently supports most (but not all) of the OuDia and OuDiaSecond file formats:
+
+- Deserializing and serializing from source to AST and IR, and vice versa.
+- Diagrams, timetables.
+  - Arrival/Departure operation trees.
+- Stations.
+- Service classes.
+- Helper methods for better data handling.
+
+The parser internally skips unknown fields.
 
 ## Why Little Copy?
 
