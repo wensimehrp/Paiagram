@@ -250,5 +250,5 @@ macro_rules! ir_enum {
     };
 }
 
-pub use ir;
-pub use ir_enum;
+pub(crate) use ir;
+pub(crate) use ir_enum;

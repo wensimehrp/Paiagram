@@ -46,7 +46,9 @@ impl<'src, 'err> std::fmt::Display for ParseIrErrorDisplay<'src, 'err> {
             writeln!(
                 f,
                 "Error: {}\nOn line {} to {} in input:",
-                self.err, line_span.start, line_span.end
+                self.err,
+                line_span.start + 1,
+                line_span.end + 1
             )?;
             let print_span = line_span.start..line_span.end.saturating_add(1);
             let extra_range = 5;

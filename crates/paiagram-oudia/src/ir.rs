@@ -173,7 +173,7 @@ mod test {
     use crate::ast::ObjectBody;
 
     #[rstest]
-    fn round_trip_oud2(#[files("test/*.oud2")] path: PathBuf) {
+    fn round_trip_oud2(#[files("test/**/*.oud2")] path: PathBuf) {
         let f = std::fs::read_to_string(&path).unwrap();
         let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
         let root1 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
@@ -188,7 +188,7 @@ mod test {
     }
 
     #[rstest]
-    fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
+    fn round_trip_oud(#[files("test/**/*.oud")] path: PathBuf) {
         let f = std::fs::read(&path).unwrap();
         let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
         let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
