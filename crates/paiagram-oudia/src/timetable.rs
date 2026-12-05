@@ -2,13 +2,22 @@
 use std::num::ParseIntError;
 use std::str::FromStr;
 
+use ecow::EcoString;
+use ecow::string::ToEcoString;
+use either::Either;
+use operation::Operation;
 use thiserror::Error;
 
 use crate::Time;
 use crate::ast::{Ast, SerializeToOud};
-use crate::ir::macros::ir_enum;
-use crate::ir::{ParseIrError, ParseIrErrorKind};
+use crate::ir::macros::{ir, ir_enum};
+use crate::ir::{ParseIrError, ParseIrErrorKind, first_bool, first_str, first_str_parse};
 use crate::time::ParseTimeError;
+use crate::timetable::operation::{ArrivalOp, DepartureOp, OpType, ParseOperationError};
+
+mod op_field_type;
+pub mod operation;
+mod serialize;
 
 /// Color in RGB
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,6 +75,7 @@ impl FromStr for ServiceMode {
             0 => Ok(Self::NoOperation),
             1 => Ok(Self::Stop),
             2 => Ok(Self::Pass),
+            // 3 was used to represent the train uses other routes. Fallback to 0.
             3 => Ok(Self::NoOperation),
             val => Err(ParseServiceModeError::InvalidValue(val)),
         }
@@ -78,6 +88,8 @@ pub struct TimetableEntry {
     pub arrival_time: Option<Time>,
     pub departure_time: Option<Time>,
     pub track_index: Option<usize>,
+    pub arrival_ops: Vec<ArrivalOp>,
+    pub departure_ops: Vec<DepartureOp>,
 }
 
 #[derive(Error, Debug)]
@@ -88,6 +100,12 @@ pub enum ParseTimetableEntryError {
     ParseTimeError(#[from] ParseTimeError),
     #[error("Failed to parse service mode: {0}")]
     ParseServiceModeError(#[from] ParseServiceModeError),
+    #[error("Got invalid index when parsing operations. Timetable length: {0}, got {1}")]
+    InvalidOperationIndex(usize, usize),
+    #[error("Got invalid hierarchy `{0}` when parsing operations")]
+    InvalidOperationHierarchy(EcoString),
+    #[error("Failed to parse operation: {0}")]
+    ParseOperationError(#[from] ParseOperationError),
 }
 
 impl FromStr for TimetableEntry {
@@ -99,6 +117,8 @@ impl FromStr for TimetableEntry {
                 arrival_time: None,
                 departure_time: None,
                 track_index: None,
+                arrival_ops: Vec::new(),
+                departure_ops: Vec::new(),
             });
         }
         let service_mode;
@@ -140,92 +160,110 @@ impl FromStr for TimetableEntry {
             service_mode: sanitize(service_mode).map(F::from_str).transpose()?.unwrap_or_default(),
             arrival_time: sanitize(arrival_time).map(F::from_str).transpose()?,
             departure_time: sanitize(departure_time).map(F::from_str).transpose()?,
+            arrival_ops: Vec::new(),
+            departure_ops: Vec::new(),
         })
     }
 }
 
-pub fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, ParseIrError> {
+fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, ParseIrError> {
     let times = ast
         .iter()
         .filter_map(Ast::pair)
-        .filter_map(|(k, v)| (k == "EkiJikoku").then_some(v))
+        .filter_map(|(k, _, v)| (k == "EkiJikoku").then_some(v))
         .next()
         .ok_or(ParseIrError {
             ir_struct: Some(std::any::type_name::<TimetableEntry>()),
-            field: Some("arrival_time"),
+            field: Some("timetable"),
             line_span: None,
-            source: ParseIrErrorKind::MissingField,
+            source: ParseIrErrorKind::MissingField("EkiJikoku"),
         })?;
-    #[allow(unused_mut)]
-    let mut times = times
+    let times = times
         .split(',')
         .map(|s| TimetableEntry::from_str(s))
-        .collect::<std::result::Result<_, _>>()
+        .collect::<Result<Vec<_>, _>>()
         .map_err(ParseIrErrorKind::from)?;
-    // for (hierarchy, data) in ast
-    //     .iter()
-    //     .filter_map(Ast::pair)
-    //     .filter_map(|(k, v)| k.strip_prefix("Operation").zip(Some(v.as_ref())))
-    // {
-    //     let hierarchy = hierarchy.split('.').map(|crumb| {
-    //         let is_before = crumb.ends_with('B');
-    //         crumb.trim_suffix(['B', 'A']).parse::<usize>().map(|idx| (idx, is_before))
-    //     });
-    // }
-    Ok(times)
+    let mut operations = ast.iter().filter_map(Ast::pair).filter_map(|(k, span, v)| {
+        k.strip_prefix("Operation").zip(Some(span)).zip((!v.is_empty()).then_some(v))
+    });
+    operations.try_fold(times, |mut times, ((hierarchy, line_span), data)| {
+        use ParseTimetableEntryError::InvalidOperationIndex as Ioi;
+        let mut hierarchy = make_hierarchy(hierarchy);
+        let result: Result<_, ParseTimetableEntryError> = (|| {
+            // SAFETY: str::split always yield at least one element in the iterator
+            let (entry_idx, op_type) = hierarchy.next().unwrap()?;
+            let times_len = times.len();
+            let entry = times.get_mut(entry_idx).ok_or(Ioi(times_len, entry_idx))?;
+            let target = hierarchy.try_fold(
+                if op_type == OpType::DepartureOp {
+                    Either::Left(&mut entry.departure_ops)
+                } else {
+                    Either::Right(&mut entry.arrival_ops)
+                },
+                locate_hierarchy_target,
+            )?;
+            let datas = data.split(',');
+            either::for_both!(target, inner => {
+                *inner = datas.map(FromStr::from_str).collect::<Result<_, _>>()?
+            });
+            Ok(times)
+        })();
+        result.map_err(|source| ParseIrError {
+            ir_struct: Some(std::any::type_name::<TimetableEntry>()),
+            field: Some("Operation"),
+            line_span,
+            source: source.into(),
+        })
+    })
 }
 
-impl SerializeToOud for &Vec<TimetableEntry> {
-    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        let Some((first, rest)) = self.split_first() else { return Ok(()) };
-        buf.write_all(b"EkiJikoku=")?;
-        first.serialize_oud_to(buf)?;
-        for it in rest {
-            buf.write_all(b",")?;
-            it.serialize_oud_to(buf)?;
-        }
-        buf.write_all(b"\n")
-    }
+fn make_hierarchy(
+    hierarchy: &str,
+) -> impl Iterator<Item = Result<(usize, OpType), ParseTimetableEntryError>> {
+    hierarchy.split('.').map(|crumb| {
+        let str = crumb
+            .strip_suffix(['A', 'B'])
+            .ok_or(ParseTimetableEntryError::InvalidOperationHierarchy(crumb.to_eco_string()))?;
+        let idx = str.parse::<usize>()?;
+        Ok((idx, if crumb.ends_with('B') { OpType::DepartureOp } else { OpType::ArrivalOp }))
+    })
 }
 
-impl SerializeToOud for TimetableEntry {
-    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        let Self { service_mode, arrival_time, departure_time, track_index } = self;
-
-        // If it's a default NoOperation with no times or track, serialize as empty
-        if *service_mode == ServiceMode::NoOperation
-            && arrival_time.is_none()
-            && departure_time.is_none()
-            && track_index.is_none()
-        {
-            return Ok(());
-        }
-
-        write!(buf, "{}", service_mode.clone() as u32)?;
-
-        match (arrival_time, departure_time) {
-            (Some(arr), Some(dep)) => {
-                buf.write_all(b";")?;
-                arr.serialize_oud_to(buf)?;
-                buf.write_all(b"/")?;
-                dep.serialize_oud_to(buf)?;
+fn locate_hierarchy_target<'ir>(
+    target: Either<&'ir mut Vec<DepartureOp>, &'ir mut Vec<ArrivalOp>>,
+    step: Result<(usize, OpType), ParseTimetableEntryError>,
+) -> Result<Either<&'ir mut Vec<DepartureOp>, &'ir mut Vec<ArrivalOp>>, ParseTimetableEntryError> {
+    use ParseTimetableEntryError::InvalidOperationIndex as Ioi;
+    let (idx, op_type) = step?;
+    either::for_both!(target, ops => {
+        let len = ops.len();
+        let inner = ops.get_mut(idx).ok_or(Ioi(len, idx))?;
+        match op_type {
+            OpType::DepartureOp if let Some(before_ops) = inner.couple_operations_mut() => {
+                Ok(Either::Left(before_ops))
             }
-            (Some(arr), None) => {
-                buf.write_all(b";")?;
-                arr.serialize_oud_to(buf)?;
-                buf.write_all(b"/")?;
+            OpType::ArrivalOp if let Some(after_ops) = inner.decouple_operations_mut() => {
+                Ok(Either::Right(after_ops))
             }
-            (None, Some(dep)) => {
-                buf.write_all(b";")?;
-                dep.serialize_oud_to(buf)?;
-            }
-            (None, None) => {}
+            _ => Err(ParseTimetableEntryError::InvalidOperationHierarchy(
+                format!("{idx}{op_type}").into(),
+            )),
         }
+    })
+}
 
-        if let Some(track) = track_index {
-            write!(buf, "${}", track)?;
-        }
-
-        Ok(())
-    }
+ir! {
+    Trip;
+    direction:           Ident(Direction)  => Pair("Houkou", first_str_parse),
+    service_class_index: Option(usize)     => Pair("Syubetsu", first_str_parse),
+    /// Operational call sign. E.g. "M1123", "L357".
+    call_sign:           Option(EcoString) => Pair("Ressyabangou", first_str),
+    /// Name for passenger train. E.g. "Azusa", "Hikari", "Kodama".
+    name:                Option(EcoString) => Pair("Ressyamei", first_str),
+    /// Number for passenger train. E.g. "11", "22". Combine with the name to get "Azusa 11",
+    /// "Hikari 3", "Kodama 56", etc..
+    number:              Option(EcoString) => Pair("Gousuu", first_str),
+    timetable:  Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
+    comment:             Option(EcoString) => Pair("Bikou", first_str),
+    is_cancelled:  Default(bool, || false) => Pair("Canceled", first_bool),
 }

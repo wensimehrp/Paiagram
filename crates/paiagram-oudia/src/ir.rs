@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use crate::ast::{Ast, QueryOud, SerializeToOud};
-use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, parse_timetable_entries};
+use crate::timetable::{Color, Direction, ServiceMode, TimetableEntry, Trip};
 
 pub(crate) mod error;
 pub(crate) mod macros;
@@ -11,15 +11,15 @@ use ecow::EcoString;
 use ecow::string::ToEcoString;
 use either::Either;
 pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
-use macros::{AstAccessMode, IrFieldMode, ir, ir_enum};
+use macros::{ir, ir_enum};
 
 /// Extract the first string slice
-fn first_str(s: &str) -> Result<EcoString> {
+pub(crate) fn first_str(s: &str) -> Result<EcoString> {
     Ok(s.to_eco_string())
 }
 
 /// Extract the first string slice and run [`str::parse`] on the string value.
-fn first_str_parse<T>(s: &str) -> Result<T>
+pub(crate) fn first_str_parse<T>(s: &str) -> Result<T>
 where
     T: FromStr,
     <T as FromStr>::Err: Into<ParseIrErrorKind>,
@@ -29,7 +29,7 @@ where
 
 /// Extract the string and parse it as a boolean. Treats any nonzero values as `true`.
 /// Empty values are treated as `false`.
-fn first_bool(s: &str) -> Result<bool> {
+pub(crate) fn first_bool(s: &str) -> Result<bool> {
     Ok(s != "0" && s != "")
 }
 
@@ -96,7 +96,9 @@ fn parse_trips<'a>(ast: &[Ast<'a>]) -> Result<Vec<Trip>> {
         .filter(|node| matches!(node.key(), "Nobori" | "Kudari"))
         .query_all("Ressya")
         .filter_map(Ast::object)
-        .map(|(_, v)| Trip::try_from(v.as_slice()))
+        .map(|(_, line_span, v)| {
+            Trip::try_from(v.as_slice()).map_err(|e| e.populate::<Trip>("", line_span))
+        })
         .collect::<Result<_>>()
 }
 
@@ -154,21 +156,6 @@ impl<'dia> Diagram {
     }
 }
 
-ir! {
-    Trip;
-    direction:           Ident(Direction)  => Pair("Houkou", first_str_parse),
-    /// Operational call sign. E.g. "M1123", "L357".
-    call_sign:           Option(EcoString) => Pair("Ressyabangou", first_str),
-    /// Name for passenger train. E.g. "Azusa", "Hikari", "Kodama".
-    name:                Option(EcoString) => Pair("Ressyamei", first_str),
-    /// Number for passenger train. E.g. "11", "22". Combine with the name to get "Azusa 11",
-    /// "Hikari 3", "Kodama 56", etc..
-    number:              Option(EcoString) => Pair("Gousuu", first_str),
-    service_class_index: Option(usize)     => Pair("Syubetsu", first_str_parse),
-    comment:             Option(EcoString) => Pair("Bikou", first_str),
-    timetable:  Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
-}
-
 #[cfg(test)]
 mod test {
     use std::path::PathBuf;
@@ -178,33 +165,30 @@ mod test {
     use super::*;
     use crate::ast::ObjectBody;
 
-    fn print<T>(src: &str, stuff: Result<T>) -> T {
-        match stuff {
-            Ok(t) => t,
-            Err(e) => panic!("{}", e.display(src)),
-        }
-    }
-
     #[rstest]
     fn round_trip_oud2(#[files("test/*.oud2")] path: PathBuf) {
         let f = std::fs::read_to_string(&path).unwrap();
-        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
-        let root1 = print(&f, Root::try_from(ast.as_ref()));
-        let str = root1.to_oud_string().unwrap();
-        let ast = ObjectBody::try_from(str.as_ref()).unwrap();
-        let root2 = print(&str, Root::try_from(ast.as_ref()));
-        assert_eq!(root1, root2)
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let root1 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let f = root1.to_oud_string().unwrap();
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let root2 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        pretty_assertions::assert_eq!(
+            root1.to_oud_string().unwrap(),
+            root2.to_oud_string().unwrap()
+        );
+        pretty_assertions::assert_eq!(root1, root2)
     }
 
     #[rstest]
     fn round_trip_oud(#[files("test/*.oud")] path: PathBuf) {
         let f = std::fs::read(&path).unwrap();
         let (f, ..) = encoding_rs::SHIFT_JIS.decode(&f);
-        let ast = ObjectBody::try_from(f.as_ref()).unwrap();
-        let root1 = print(&f, Root::try_from(ast.as_ref()));
-        let str = root1.to_oud_string().unwrap();
-        let ast = ObjectBody::try_from(str.as_ref()).unwrap();
-        let root2 = print(&str, Root::try_from(ast.as_ref()));
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let root1 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let f = root1.to_oud_string().unwrap();
+        let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
+        let root2 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
         assert_eq!(root1, root2)
     }
 }
