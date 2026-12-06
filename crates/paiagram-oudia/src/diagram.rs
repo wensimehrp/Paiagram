@@ -70,24 +70,16 @@ impl<'dia> Diagram {
             )
         })
     }
-    /// Given the list of stations, return an iterator that produces each block and their "path"
-    /// through trips.
-    pub fn block_views<'stn>(
-        &'dia self,
-        stations: &'stn [Station],
-    ) -> impl Iterator<
-        Item = impl Iterator<Item = (Option<EcoString>, &'stn Station, &'dia TimetableEntry)>,
-    > {
-        let mut move_map: Vec<_> = stations
-            .iter()
-            .flat_map(|stn| {
-                stn.tracks.iter().map(move |trk| {
-                    (stn, trk, Vec::<Option<bool>>::new(), Vec::<Option<bool>>::new())
-                })
-            })
-            .collect();
-        for trip in &self.trips {}
-        unimplemented!();
-        vec![std::iter::empty()].into_iter()
-    }
+    // /// Given the list of stations, return an iterator that produces each block and their "path"
+    // /// through trips.
+    // pub fn block_views<'stn>(
+    //     &'dia self,
+    //     stations: &'stn [Station],
+    // ) -> impl Iterator<
+    //     Item = impl Iterator<Item = (Option<EcoString>, &'stn Station, &'dia TimetableEntry)>,
+    // > { let mut move_map: Vec<_> = stations .iter() .flat_map(|stn| { stn.tracks.iter().map(move
+    // > |trk| { (stn, trk, Vec::<Option<bool>>::new(), Vec::<Option<bool>>::new()) }) })
+    // > .collect(); for trip in &self.trips {} unimplemented!();
+    // > vec![std::iter::empty()].into_iter()
+    // }
 }

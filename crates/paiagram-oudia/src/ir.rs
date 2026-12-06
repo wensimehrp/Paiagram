@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use std::num::{NonZeroUsize, ParseIntError};
+use std::num::ParseIntError;
 use std::str::FromStr;
 
 use crate::Time;

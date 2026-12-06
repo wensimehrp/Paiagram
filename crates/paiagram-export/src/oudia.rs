@@ -1,5 +1,6 @@
 use paiagram_core::{RouteCache, RouteKey, Wfc, World};
 use paiagram_oudia::ast::SerializeToOud;
+use paiagram_oudia::display_settings::DisplaySettings;
 use paiagram_oudia::ir::*;
 
 pub struct ExportOuDia {
@@ -43,6 +44,8 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
             diagrams: Vec::new(),
             comment: None,
         },
+        display_settings: DisplaySettings::default(),
+        windows: None,
         comment: Some(concat!("Exported by Paiagram", env!("CARGO_PKG_VERSION")).into()),
     }
 }
