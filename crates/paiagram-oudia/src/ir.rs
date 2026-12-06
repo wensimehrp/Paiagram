@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use std::num::ParseIntError;
+use std::num::{NonZeroUsize, ParseIntError};
 use std::str::FromStr;
 
 use crate::Time;
 use crate::ast::{Ast, SerializeToOud};
 use crate::diagram::Diagram;
-use crate::timetable::{Direction, Trip};
+use crate::display_settings::DisplaySettings;
 
 pub(crate) mod error;
 pub(crate) mod macros;
@@ -58,9 +58,11 @@ impl FromStr for Color {
 
 ir! {
     Root;
-    file_type: Ident(EcoString)  => Pair("FileType", first_str),
-    route:     Ident(Route)      => Object("Rosen", Route::try_from),
-    comment:   Option(EcoString) => Pair("FileTypeAppComment", first_str),
+    file_type:        Ident(EcoString)       => Pair("FileType", first_str),
+    route:            Ident(Route)           => Object("Rosen", Route::try_from),
+    display_settings: Ident(DisplaySettings) => Object("DispProp", DisplaySettings::try_from),
+    windows:          Option(Windows)        => Object("WindowPlacement", Windows::try_from),
+    comment:          Option(EcoString)      => Pair("FileTypeAppComment", first_str),
 }
 
 ir! {
@@ -140,23 +142,31 @@ ir! {
     is_hidden:            Default(bool, || false) => Pair("Hidden", first_bool)
 }
 
-impl SerializeToOud for &Vec<Trip> {
-    fn serialize_oud_to(&self, buf: &mut impl std::io::Write) -> std::io::Result<()> {
-        buf.write_all(b"Kudari.\n")?;
-        for trip in self.iter().filter(|trip| trip.direction == Direction::Outbound) {
-            buf.write_all(b"Ressya.\n")?;
-            SerializeToOud::serialize_oud_to(trip, buf)?;
-            buf.write_all(b".\n")?;
-        }
-        buf.write_all(b".\n")?;
-        buf.write_all(b"Nobori.\n")?;
-        for trip in self.iter().filter(|trip| trip.direction == Direction::Inbound) {
-            buf.write_all(b"Ressya.\n")?;
-            SerializeToOud::serialize_oud_to(trip, buf)?;
-            buf.write_all(b".\n")?
-        }
-        buf.write_all(b".\n")
-    }
+ir! {
+    Windows;
+    route_view_width: Option(usize) => Pair("RosenViewWidth", first_str_parse),
+    windows:          Vec(Window)   => Object("ChildWindow", Window::try_from),
+}
+
+ir_enum! {
+    WindowType;
+    OutboundTimetable       => "0",
+    InboundTimetable        => "1",
+    Diagram                 => "2",
+    OutboundCustomTimetable => "3",
+    InboundCustomTimetable  => "4",
+    Blocks                  => "5",
+    BlocksBoxDiagram        => "6",
+}
+
+ir! {
+    Window;
+    window_type: Ident(WindowType) => Pair("WindowType", first_str_parse),
+    diagram_idx: Ident(usize)      => Pair("DiaIndex", first_str_parse),
+    pos_x:       Ident(usize)      => Pair("XPos", first_str_parse),
+    pos_y:       Ident(usize)      => Pair("YPos", first_str_parse),
+    width:       Ident(usize)      => Pair("XSize", first_str_parse),
+    height:      Ident(usize)      => Pair("YSize", first_str_parse),
 }
 
 #[cfg(test)]

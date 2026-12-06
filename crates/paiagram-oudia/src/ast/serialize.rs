@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 use std::io;
+use std::num::NonZeroUsize;
 
 use ecow::EcoString;
 
@@ -65,6 +66,18 @@ impl SerializeToOud for EcoString {
 }
 
 impl SerializeToOud for usize {
+    fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
+        write!(buf, "{}", *self)
+    }
+}
+
+impl SerializeToOud for i32 {
+    fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
+        write!(buf, "{}", *self)
+    }
+}
+
+impl SerializeToOud for NonZeroUsize {
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()> {
         write!(buf, "{}", *self)
     }

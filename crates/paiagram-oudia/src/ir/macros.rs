@@ -75,10 +75,10 @@ macro_rules! ir {
             pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
         )* }
 
-        impl<'ast, 'src: 'ast> TryFrom<&'ast [Ast<'src>]> for $IrName {
+        impl<'ast, 'src: 'ast> TryFrom<&'ast [$crate::ast::Ast<'src>]> for $IrName {
             type Error = $crate::ir::error::ParseIrError;
             fn try_from(
-                ast: &'ast [Ast<'src>],
+                ast: &'ast [$crate::ast::Ast<'src>],
             ) -> std::result::Result<Self, Self::Error> {
                 $(
                     // Type check the arguments so they match each access_mode in AstAccessMode
@@ -147,7 +147,7 @@ macro_rules! ir {
     (@if_arm // normal case
         $node:ident $name:ident;
         $FieldWrapper:ident $access_mode:ident($key:expr, $func:expr)) => {
-        if let Ast::$access_mode(key, span, val) = $node && key == $key {
+        if let $crate::ast::Ast::$access_mode(key, span, val) = $node && key == $key {
             ir!(@if_arm_inner span.clone(), val.as_ref(), $name; $FieldWrapper $func);
             continue;
         }

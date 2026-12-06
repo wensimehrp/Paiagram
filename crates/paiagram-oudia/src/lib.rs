@@ -6,6 +6,7 @@ pub use time::Time;
 
 pub mod ast;
 pub mod diagram;
+pub mod display_settings;
 pub mod ir;
 pub mod time;
 pub mod timetable;
