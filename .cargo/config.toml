@@ -2,7 +2,7 @@
 rustflags = [
   "--cfg=getrandom_backend=\"wasm_js\"",
   "--cfg=web_sys_unstable_apis",  # for query_local_fonts
-  "-Ctarget-feature=+simd128,+atomics,+bulk-memory,+mutable-globals",
+  "-Ctarget-feature=+simd128,+atomics,+bulk-memory,+mutable-globals,+tail-call",
   # rquickjs-sys ships a prebuilt wasi-libc/libc.a compiled without atomics.
   # Rebuilding libc.a with -matomics -mbulk-memory would
   # let this workaround be dropped.
