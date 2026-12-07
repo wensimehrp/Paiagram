@@ -67,6 +67,7 @@ macro_rules! ir {
                 $FieldWrapper:ident($FieldTy:ty $(, $field_init:expr)?) =>
                 $access_mode:ident ( $($args:tt)* )
         ),* $(,)?
+        $(@extra_serde_methods { $($extra_serde_methods:tt)* })?
     } => {
         $( #[$ir_attr] )*
         #[derive(Clone, Debug, PartialEq)]
@@ -106,6 +107,7 @@ macro_rules! ir {
                 $( ir!(@serialize_var buf, $FieldWrapper($field_name) $access_mode($($args)*)); )*
                 Ok(())
             }
+            $($($extra_serde_methods)*)?
         }
     };
 

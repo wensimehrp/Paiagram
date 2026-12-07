@@ -10,10 +10,14 @@ use super::Ast;
 /// ([`super::ObjectBody`] or [`Ast`].)
 ///
 /// **Warning:** the serializer uses `\n` line delimiters instead of `\r\n` which is commonly used
-/// in Windows, and **DOES NOT** add the [BOM] before [UTF-8] outputs. While OuDiaSecond will accept
-/// files using `\n` instead of `\r\n`, it may incorrectly interpret files without the BOM as
-/// [Shift-JIS] and therefore corrupt the output. It is the caller's responsibility to add the BOM
-/// to UTF-8 content before saving serialized contents to a file.
+/// in Windows.
+///
+/// **Warning:** Unless you're using [`crate::Root::to_oud_string`], which serializes the Root's
+/// content to a [UTF-8] encoded [`String`], the serializer WILL NOT add a [BOM] to the output.
+///
+/// While OuDiaSecond accepts files using `\n` instead of `\r\n`, it may incorrectly interpret
+/// files without the BOM as [Shift-JIS] and therefore corrupt the output. It is the caller's
+/// responsibility to add the BOM to UTF-8 content before saving serialized contents to a file.
 ///
 /// [UTF-8]: https://en.wikipedia.org/wiki/UTF-8
 /// [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
@@ -22,9 +26,7 @@ use super::Ast;
 /// ```
 /// use std::io::Write;
 ///
-/// use paiagram_oudia::ast::SerializeToOud;
-/// use paiagram_oudia::display_settings::*;
-/// use paiagram_oudia::ir::*;
+/// use paiagram_oudia::*;
 ///
 /// let root = Root {
 ///     file_type: "OuDiaSecond.1.16".into(),
@@ -39,17 +41,27 @@ use super::Ast;
 /// // other programs!
 /// buf.write_all("\u{feff}".as_bytes()).unwrap();
 /// root.serialize_oud_to(&mut buf).unwrap();
+/// let first_string = String::from_utf8(buf).unwrap();
+///
+/// // this API in Root automatically adds the BOM
+/// assert_eq!(first_string, root.to_oud_string().unwrap());
 /// ```
 pub trait SerializeToOud {
     /// Serialize the content given the buffer.
+    /// The string will use `\n` line delimiter.
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()>;
     /// Serialize the content to a [`String`]
+    /// The string will use `\n` line delimiter, and does NOT contain a [BOM].
+    /// Check out [`crate::Root::to_oud_string`] for a version that provides the BOM.
+    ///
+    /// [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
     fn to_oud_string(&self) -> io::Result<String> {
         let mut buf: Vec<u8> = Vec::new();
         self.serialize_oud_to(&mut buf)?;
         String::from_utf8(buf).map_err(io::Error::other)
     }
     /// Serialize the content to a Shift-JIS encoded [`Vec<u8>`] vector.
+    /// The string will use `\n` line delimiter.
     fn to_shift_jis_string(&self) -> io::Result<Vec<u8>> {
         let s = self.to_oud_string()?;
         let (s, ..) = encoding_rs::SHIFT_JIS.encode(&s);

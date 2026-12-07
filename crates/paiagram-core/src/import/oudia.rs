@@ -3,9 +3,9 @@ use std::num::NonZeroU32;
 use ecow::EcoVec;
 use egui::Color32;
 use itertools::Itertools;
-use paiagram_oudia::ir::StationTimetableMode;
-use paiagram_oudia::timetable::ServiceMode;
-use paiagram_oudia::{Time as OudTime, parse_shift_jis, parse_utf8};
+use paiagram_oudia::{
+    ServiceMode, StationTimetableMode, Time as OudTime, parse_shift_jis, parse_utf8,
+};
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 

@@ -161,7 +161,7 @@ macro_rules! op {
 }
 
 #[derive(Clone, Debug, PartialEq, Copy)]
-pub enum OpType {
+pub(super) enum OpType {
     DepartureOp,
     ArrivalOp,
 }

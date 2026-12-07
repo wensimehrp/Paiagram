@@ -96,4 +96,4 @@ impl From<ParseIrErrorKind> for ParseIrError {
     }
 }
 
-pub type Result<T> = std::result::Result<T, ParseIrError>;
+pub(crate) type Result<T> = std::result::Result<T, ParseIrError>;

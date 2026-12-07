@@ -12,7 +12,8 @@ pub(crate) mod error;
 pub(crate) mod macros;
 use ecow::EcoString;
 use ecow::string::ToEcoString;
-pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind, Result};
+use error::Result;
+pub use error::{ParseIrError, ParseIrErrorDisplay, ParseIrErrorKind};
 use macros::{ir, ir_enum};
 
 /// Extract the first string slice
@@ -63,6 +64,32 @@ ir! {
     display_settings: Ident(DisplaySettings) => Object("DispProp", DisplaySettings::try_from),
     windows:          Option(Windows)        => Object("WindowPlacement", Windows::try_from),
     comment:          Option(EcoString)      => Pair("FileTypeAppComment", first_str),
+    @extra_serde_methods {
+        /// Serialize the content to a String.
+        /// The string will use `\n` line delimiter and contains a [BOM].
+        ///
+        /// [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
+        fn to_oud_string(&self) -> std::io::Result<String> {
+            use std::io::Write;
+            // 1 MiB buffer. Should be enough for most files.
+            let mut buf = Vec::with_capacity(1024 * 1024);
+            write!(buf, "\u{feff}")?;
+            self.serialize_oud_to(&mut buf)?;
+            // FIXME: we never write non-utf8 sequences, so maybe use
+            // String::from_utf8_unchecked in this case?
+            String::from_utf8(buf).map_err(std::io::Error::other)
+        }
+        /// Serialize the content to a Shift-JIS encoded Vec<u8> vector.
+        /// The string will use `\n` line delimiter.
+        fn to_shift_jis_string(&self) -> std::io::Result<Vec<u8>> {
+            // 1 MiB buffer. Should be enough for most files.
+            let mut buf = Vec::with_capacity(1024 * 1024);
+            self.serialize_oud_to(&mut buf)?;
+            let slice = str::from_utf8(&buf).map_err(std::io::Error::other)?;
+            let (s, _, _) = encoding_rs::SHIFT_JIS.encode(slice);
+            Ok(s.to_vec())
+        }
+    }
 }
 
 ir! {

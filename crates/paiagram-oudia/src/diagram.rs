@@ -3,8 +3,9 @@ use ecow::EcoString;
 use either::Either;
 
 use crate::ast::{Ast, QueryOud, SerializeToOud};
+use crate::ir::error::Result;
 use crate::ir::macros::ir;
-use crate::ir::{Result, Station, first_str};
+use crate::ir::{Station, first_str};
 use crate::timetable::{Direction, ServiceMode, TimetableEntry, Trip};
 
 /// Parse and extract all trips in fields `Nobori` and `Kudari`.

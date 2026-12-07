@@ -5,7 +5,7 @@ use std::str::FromStr;
 use ecow::EcoString;
 use ecow::string::ToEcoString;
 use either::Either;
-use operation::Operation;
+use operation::*;
 use thiserror::Error;
 
 use crate::Time;
@@ -13,7 +13,6 @@ use crate::ast::Ast;
 use crate::ir::macros::{ir, ir_enum};
 use crate::ir::{ParseIrError, ParseIrErrorKind, first_bool, first_str, first_str_parse};
 use crate::time::ParseTimeError;
-use crate::timetable::operation::{ArrivalOp, DepartureOp, OpType, ParseOperationError};
 
 mod op_field_type;
 pub mod operation;

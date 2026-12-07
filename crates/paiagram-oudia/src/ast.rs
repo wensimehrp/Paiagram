@@ -11,7 +11,7 @@ pub use serialize::SerializeToOud;
 use crate::ir::{ParseIrError, ParseIrErrorKind};
 
 mod iter;
-pub mod serialize;
+pub(crate) mod serialize;
 
 pub(crate) type AstStr<'a> = Cow<'a, str>;
 pub(crate) type Span = Range<usize>;
