@@ -23,7 +23,7 @@ impl paiagram_rw::ExportObject for ExportOuDia {
             .routes
             .get(&self.route)
             .ok_or(std::io::Error::other("Route does not exist in world"))?;
-        let root = make_root(&self.world, route);
+        let root = make_root(self.is_oudia_second, &self.world, route);
         if self.is_oudia_second {
             root.to_oud_string().map(|s| s.into_bytes())
         } else {
@@ -32,7 +32,11 @@ impl paiagram_rw::ExportObject for ExportOuDia {
     }
 }
 
-fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Root {
+fn make_root(
+    is_oudia_second: bool,
+    world: &World,
+    route: &Wfc<paiagram_core::Route, RouteCache>,
+) -> Root {
     let timetable = route.intervals.populate_route_timetable(world);
     let mut stations: Vec<Station> = timetable
         .station_records
@@ -85,12 +89,16 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
         .collect(),
     };
     Root {
-        file_format: FileFormat::OuDiaSecond1_18,
+        file_format: if is_oudia_second {
+            FileFormat::OuDiaSecond1_16
+        } else {
+            FileFormat::OuDia1_02
+        },
         route: Route {
             name: route.name.clone(),
             outbound_short_name: None,
             inbound_short_name: None,
-            diagram_start_time: None,
+            diagram_start_time: Time::from_seconds(0),
             stations,
             diagrams: vec![diagram],
             service_classes: service_classes.into_iter().map(|(_, cls)| cls).collect(),
@@ -98,7 +106,7 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
         },
         display_settings: DisplaySettings::default(),
         windows: None,
-        comment: Some(concat!("Exported by Paiagram", env!("CARGO_PKG_VERSION")).into()),
+        comment: Some(concat!("Exported by Paiagram ", env!("CARGO_PKG_VERSION")).into()),
     }
 }
 
@@ -109,7 +117,7 @@ fn make_trip(
     world: &World,
     service_classes: &[(ServiceClassKey, ServiceClass)],
 ) -> Trip {
-    let to_time = |c: TimetableTime| Time::from_seconds(c.seconds());
+    let to_time = |c: TimetableTime| Time::from_seconds(c.seconds() % 86400);
     let trip = world.trips.get(key).unwrap();
     Trip {
         direction,
