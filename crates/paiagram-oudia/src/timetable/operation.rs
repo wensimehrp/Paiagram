@@ -50,6 +50,7 @@ macro_rules! op {
     } => {
         $( #[$op_attrs] )*
         #[derive(Clone, Debug, PartialEq)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         #[repr(u32)]
         pub enum $OpName { $(
             $OpVariant {
@@ -176,6 +177,7 @@ impl Display for OpType {
 }
 
 #[derive(Clone, Debug, PartialEq, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum DecouplePosition {
     Front,
     Middle,
@@ -201,6 +203,7 @@ impl OpFieldType for DecouplePosition {
 }
 
 #[derive(Clone, Debug, PartialEq, Copy, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum NextTrainMergeMode {
     #[default]
     Unrelated, // 別列車 (default)

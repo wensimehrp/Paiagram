@@ -38,6 +38,7 @@ pub(crate) fn first_bool(s: &str) -> Result<bool> {
 
 /// Color in RGB
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Color(pub [u8; 3]);
 
 impl SerializeToOud for Color {
@@ -246,5 +247,27 @@ mod test {
         let ast = ObjectBody::try_from(f.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
         let root2 = Root::try_from(ast.as_ref()).unwrap_or_else(|e| panic!("{}", e.display(&f)));
         assert_eq!(root1, root2)
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serialize() {
+        let root = Root {
+            file_type: "foo".into(),
+            route: Route {
+                name: "bar".into(),
+                outbound_short_name: None,
+                inbound_short_name: None,
+                start_time: None,
+                stations: Vec::new(),
+                service_classes: Vec::new(),
+                diagrams: Vec::new(),
+                comment: None,
+            },
+            display_settings: DisplaySettings::default(),
+            windows: None,
+            comment: None,
+        };
+        serde_json::to_string(&root).unwrap();
     }
 }

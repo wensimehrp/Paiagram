@@ -12,12 +12,17 @@ exclude = ["test/*"]
 rustdoc-args = ["--cfg", "docsrs"]
 all-features = true
 
+[features]
+serde = ["dep:serde", "ecow/serde"]
+
 [dependencies]
 ecow.workspace = true
 either.workspace = true
 encoding_rs.workspace = true
+serde = { workspace = true, optional = true }
 thiserror.workspace = true
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
 rstest = "0.29.1"
+serde_json.workspace = true

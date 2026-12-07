@@ -12,6 +12,7 @@ use crate::ir::{Color, ParseIrErrorKind, first_bool, first_str_parse};
 
 /// A font definition in a `DispProp` block.
 #[derive(Clone, Debug, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Font {
     pub point_text_height: Option<NonZeroUsize>,
     pub logical_unit_text_height: Option<NonZeroUsize>,

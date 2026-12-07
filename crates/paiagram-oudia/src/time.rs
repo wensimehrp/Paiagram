@@ -9,6 +9,7 @@ use crate::ast::SerializeToOud;
 
 /// A Time
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Time(i32);
 
 impl ops::Add for Time {

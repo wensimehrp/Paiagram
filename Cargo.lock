@@ -4651,6 +4651,8 @@ dependencies = [
  "encoding_rs",
  "pretty_assertions",
  "rstest",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

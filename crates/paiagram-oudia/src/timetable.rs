@@ -26,6 +26,7 @@ ir_enum! {
 
 /// Service mode of each entry
 #[derive(Clone, Debug, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u32)]
 pub enum ServiceMode {
     /// The trip does not visit the station
@@ -61,6 +62,7 @@ impl FromStr for ServiceMode {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimetableEntry {
     pub service_mode: ServiceMode,
     pub arrival_time: Option<Time>,

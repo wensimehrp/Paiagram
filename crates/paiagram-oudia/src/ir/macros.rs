@@ -71,6 +71,7 @@ macro_rules! ir {
     } => {
         $( #[$ir_attr] )*
         #[derive(Clone, Debug, PartialEq)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         pub struct $IrName { $(
             $( #[$field_attr] )*
             pub $field_name: ir!(@make_field_ty $FieldWrapper($FieldTy)),
@@ -236,6 +237,7 @@ macro_rules! ir_enum {
         ),* $(,)*
     } => {
         #[derive(Clone, Debug, PartialEq, Copy)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         pub enum $IrName { $(
             #[doc = concat!("Also known as `", $key, "`")]
             #[doc(alias = $key)]
