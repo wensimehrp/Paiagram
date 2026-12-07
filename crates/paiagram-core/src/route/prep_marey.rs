@@ -17,7 +17,7 @@ pub(super) fn make_trip_segments<'a>(
     curr_bucket: &'a mut TripBucket,
     schedule: &TripSchedule,
     graph: &Graph,
-    node_lookup: &NodeKeyHashMap<SmallVec<[(u32, f32); 1]>>,
+    node_lookup: &NodeKeyHashMap<SmallVec<(u32, f32), 1>>,
 ) {
     curr_bucket.clear();
     schedule.estimates(graph, |est| {
@@ -25,7 +25,7 @@ pub(super) fn make_trip_segments<'a>(
             TripAllEdges { active: TripBucket::new(), finalized: curr_bucket },
             |all_edges, elem| {
                 _make_trip_segments(all_edges, elem, |key| {
-                    node_lookup.get(&key).map_or_default(SmallVec::as_slice)
+                    node_lookup.get(&key).map_or_default(SmallVec::as_ref)
                 })
             },
         );

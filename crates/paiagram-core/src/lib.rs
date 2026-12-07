@@ -84,7 +84,7 @@ make_type! {
         schedule: TripSchedule,
         service_class: Option<ServiceClassKey>,
         /// The vehicles that serve this trip. Most trips have a single vehicle.
-        vehicles: SmallVec<[VehicleKey; 1]>,
+        vehicles: SmallVec<VehicleKey, 1>,
     }
     cache { }
 }

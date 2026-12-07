@@ -134,7 +134,7 @@ fn gen_progress(
 pub struct RouteIntervals(pub EcoVec<RouteInterval>);
 
 pub type BucketPoint = (TEstimate, EstimateEntry, u32, f32);
-pub type TripBucket = SmallVec<[Vec<BucketPoint>; 1]>;
+pub type TripBucket = SmallVec<Vec<BucketPoint>, 1>;
 
 #[derive(Clone, Default, Debug, Serialize)]
 pub struct MareyCache {
@@ -162,7 +162,7 @@ impl RouteIntervals {
     }
 
     /// Prepare a lookup for the
-    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<[(u32, f32); 1]>> {
+    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<(u32, f32), 1>> {
         puffin::profile_function!();
         self.progresses(world)
             .enumerate()
