@@ -191,7 +191,9 @@ macro_rules! ir {
     };
     (@if_arm_inner $span:expr, $val:expr, $name:ident; $OptionOrIdent:ident $func:expr) => {
         // return exit point
-        $name = $name.or(Some($func($val).map_err(|e| e.populate::<Self>(stringify!($name), $span))?));
+        if $name.is_none() {
+            $name = Some($func($val).map_err(|e| e.populate::<Self>(stringify!($name), $span))?);
+        }
     };
 
     // finalize the variables
