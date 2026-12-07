@@ -12,9 +12,11 @@ The crate has these main goals:
 - Be able to parse `.oud`/`.oud2` strings into human readable intermediate representation in simple,
   comprehensible English.
 - Provide a friendly interface for interacting with those IRs, including rich error report.
-- Provide serialization support from AST and IR to `.oud`/`.oud2` strings.
+- Provide serialization support from AST and IR to `.oud`/`.oud2` strings, and from and to a format
+  of your choice, via the `serde` feature.
 
-Take a look at [`parse_utf8`] and [`Root`] to get started!
+This crate only supports a specific set of OuDia and OuDiaSecond formats. Check out [`FileFormat`]
+for details. Take a look at [`parse_utf8`] and [`Root`] to get started!
 
 [OuDia]: https://web.archive.org/web/20240909024820/https://take-okm.a.la9.jp/oudia/index.html
 [OuDiaSecond]: http://oudiasecond.seesaa.net/

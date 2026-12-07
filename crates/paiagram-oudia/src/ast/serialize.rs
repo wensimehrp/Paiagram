@@ -29,7 +29,7 @@ use super::Ast;
 /// use paiagram_oudia::*;
 ///
 /// let root = Root {
-///     file_type: "OuDiaSecond.1.16".into(),
+///     file_format: FileFormat::OuDiaSecond1_18,
 ///     route: Route::new("Sample Route".into()),
 ///     display_settings: DisplaySettings::default(),
 ///     windows: None,

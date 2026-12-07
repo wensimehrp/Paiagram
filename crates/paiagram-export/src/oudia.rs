@@ -85,7 +85,7 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
         .collect(),
     };
     Root {
-        file_type: "OuDiaSecond.1.16".into(),
+        file_format: FileFormat::OuDiaSecond1_18,
         route: Route {
             name: route.name.clone(),
             outbound_short_name: None,

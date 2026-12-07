@@ -4,7 +4,7 @@ use std::num::ParseIntError;
 use std::str::FromStr;
 
 use crate::Time;
-use crate::ast::{Ast, SerializeToOud};
+use crate::ast::SerializeToOud;
 use crate::diagram::Diagram;
 use crate::display_settings::DisplaySettings;
 
@@ -58,9 +58,26 @@ impl FromStr for Color {
     }
 }
 
+ir_enum! {
+    /// Supported list of file formats.
+    FileFormat;
+    OuDia1_01 => "OuDia.1.01",
+    OuDia1_02 => "OuDia.1.02",
+    OuDiaSecond1_10 => "OuDiaSecond.1.10",
+    OuDiaSecond1_11 => "OuDiaSecond.1.11",
+    OuDiaSecond1_12 => "OuDiaSecond.1.12",
+    OuDiaSecond1_13 => "OuDiaSecond.1.13",
+    OuDiaSecond1_14 => "OuDiaSecond.1.14",
+    OuDiaSecond1_15 => "OuDiaSecond.1.15",
+    OuDiaSecond1_16 => "OuDiaSecond.1.16",
+    OuDiaSecond1_17 => "OuDiaSecond.1.17",
+    OuDiaSecond1_18 => "OuDiaSecond.1.18",
+}
+
 ir! {
+    /// The root of the OuDia file format.
     Root;
-    file_type:        Ident(EcoString)       => Pair("FileType", first_str),
+    file_format:      Ident(FileFormat)      => Pair("FileType", first_str_parse),
     route:            Ident(Route)           => Object("Rosen", Route::try_from),
     display_settings: Ident(DisplaySettings) => Object("DispProp", DisplaySettings::try_from),
     windows:          Option(Windows)        => Object("WindowPlacement", Windows::try_from),
@@ -80,7 +97,7 @@ ir! {
             // String::from_utf8_unchecked in this case?
             String::from_utf8(buf).map_err(std::io::Error::other)
         }
-        /// Serialize the content to a Shift-JIS encoded Vec<u8> vector.
+        /// Serialize the content to a Shift-JIS encoded `Vec<u8>` vector.
         /// The string will use `\n` line delimiter.
         fn to_shift_jis_string(&self) -> std::io::Result<Vec<u8>> {
             // 1 MiB buffer. Should be enough for most files.
@@ -143,10 +160,14 @@ ir! {
     timetable_short_name:       Option(EcoString)  => Pair("EkimeiJikokuRyaku", first_str),
     diagram_short_name:         Option(EcoString)  => Pair("EkimeiDiaRyaku", first_str),
     scale:                      Ident(StationSize) => Pair("Ekikibo", first_str_parse),
+    /// The default track's index used by outbound trips if the outbound trip doesn't specify one.
     outbound_default_track_idx: Option(usize)      => Pair("DownMain", first_str_parse),
+    /// The default track's index used by inbound trips if the inbound trip doesn't specify one.
     inbound_default_track_idx:  Option(usize)      => Pair("UpMain", first_str_parse),
-    tracks:         Vec(Track) => ObjectHierarchy(&["EkiTrack2Cont", "EkiTrack2"], Track::try_from),
-    timetable_mode: Ident(StationTimetableMode)  => Pair("Ekijikokukeisiki", first_str_parse),
+    /// A station may contain multiple tracks. A track may also optionally be a part of a platform.
+    tracks:         Vec(Track) => Object("EkiTrack2Cont", "EkiTrack2", Track::try_from),
+    /// How the station is displayed on a Japanese style timetable.
+    timetable_mode: Ident(StationTimetableMode)    => Pair("Ekijikokukeisiki", first_str_parse),
 }
 
 ir! {
@@ -253,7 +274,7 @@ mod test {
     #[test]
     fn serialize() {
         let root = Root {
-            file_type: "foo".into(),
+            file_format: FileFormat::OuDiaSecond1_18,
             route: Route {
                 name: "bar".into(),
                 outbound_short_name: None,

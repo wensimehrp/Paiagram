@@ -43,7 +43,7 @@ impl SerializeToOud for &Vec<Trip> {
 ir! {
     Diagram;
     name:  Ident(EcoString) => Pair("DiaName", first_str),
-    trips: Ident(Vec<Trip>) => Custom(parse_trips),
+    trips: Ident(Vec<Trip>) => Custom("Kudari", "Nobori", "Ressya", parse_trips),
 }
 
 impl<'dia> Diagram {

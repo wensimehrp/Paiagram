@@ -242,7 +242,8 @@ ir! {
     /// Number for passenger train. E.g. "11", "22". Combine with the name to get "Azusa 11",
     /// "Hikari 3", "Kodama 56", etc..
     number:              Option(EcoString) => Pair("Gousuu", first_str),
-    timetable:  Ident(Vec<TimetableEntry>) => Custom(parse_timetable_entries),
+    timetable:           Ident(Vec<TimetableEntry>)
+                      => Custom("EkiJikoku", "Operation", parse_timetable_entries),
     comment:             Option(EcoString) => Pair("Bikou", first_str),
     is_cancelled:  Default(bool, || false) => Pair("Canceled", first_bool),
 }
