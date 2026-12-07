@@ -136,13 +136,19 @@ pub fn show_ui(
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Export .oud").clicked() {
-                    ExportOuDia {
-                        world: app.world().clone(),
-                        route: RouteKey::new(),
-                        is_oudia_second: false,
-                    }
-                    .write_via_interface(app.file_write_tx.clone());
+                for (is_oudia_second, desc) in [(false, "Export .oud"), (true, "Export .oud2")] {
+                    ui.menu_button(desc, |ui| {
+                        for (key, route) in app.routes.iter() {
+                            if ui.button(route.name.as_str()).clicked() {
+                                ExportOuDia {
+                                    world: app.world().clone(),
+                                    route: *key,
+                                    is_oudia_second,
+                                }
+                                .write_via_interface(app.file_write_tx.clone())
+                            }
+                        }
+                    });
                 }
                 if ui.button("Export GTFS").clicked() {
                     ExportGtfs { world: app.world().clone() }

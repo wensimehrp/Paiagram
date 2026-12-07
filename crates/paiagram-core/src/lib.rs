@@ -25,9 +25,8 @@ use std::sync::{Arc, mpsc};
 
 use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
-use egui::Color32;
+pub use egui::Color32;
 pub use graph::IntervalDirection;
-use imbl::OrdMap;
 use itertools::chain;
 pub use key_gen::Key;
 use make_type::make_type;
