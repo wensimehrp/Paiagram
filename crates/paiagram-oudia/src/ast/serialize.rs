@@ -6,7 +6,40 @@ use ecow::EcoString;
 
 use super::Ast;
 
-/// Serialize [`super::ObjectBody`] or [`Ast`].
+/// Serialize any OuDia/OuDiaSecond structs (e.g. [`crate::ir::Root`]) or the AST
+/// ([`super::ObjectBody`] or [`Ast`].)
+///
+/// **Warning:** the serializer uses `\n` line delimiters instead of `\r\n` which is commonly used
+/// in Windows, and **DOES NOT** add the [BOM] before [UTF-8] outputs. While OuDiaSecond will accept
+/// files using `\n` instead of `\r\n`, it may incorrectly interpret files without the BOM as
+/// [Shift-JIS] and therefore corrupting the output. It is the caller's responsibility to add the
+/// BOM to UTF-8 content before saving serialized contents to a file.
+///
+/// [UTF-8]: https://en.wikipedia.org/wiki/UTF-8
+/// [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
+/// [Shift-JIS]: https://en.wikipedia.org/wiki/Shift_JIS
+///
+/// ```
+/// use std::io::Write;
+///
+/// use paiagram_oudia::ast::SerializeToOud;
+/// use paiagram_oudia::display_settings::*;
+/// use paiagram_oudia::ir::*;
+///
+/// let root = Root {
+///     file_type: "OuDiaSecond.1.16".into(),
+///     route: Route::new("Sample Route".into()),
+///     display_settings: DisplaySettings::default(),
+///     windows: None,
+///     comment: None,
+/// };
+///
+/// let mut buf: Vec<u8> = Vec::new();
+/// // remember to add the byte order mark before you hand the file to
+/// // other programs!
+/// buf.write_all("\u{feff}".as_bytes()).unwrap();
+/// root.serialize_oud_to(&mut buf).unwrap();
+/// ```
 pub trait SerializeToOud {
     /// Serialize the content given the buffer.
     fn serialize_oud_to(&self, buf: &mut impl io::Write) -> io::Result<()>;

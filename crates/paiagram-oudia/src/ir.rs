@@ -77,6 +77,22 @@ ir! {
     comment:             Option(EcoString) => Pair("Comment", first_str),
 }
 
+impl Route {
+    /// Create a new, empty route
+    pub fn new(name: EcoString) -> Self {
+        Self {
+            name,
+            outbound_short_name: None,
+            inbound_short_name: None,
+            start_time: None,
+            stations: Vec::new(),
+            service_classes: Vec::new(),
+            diagrams: Vec::new(),
+            comment: None,
+        }
+    }
+}
+
 ir_enum! {
     StationSize;
     Normal => "Ekikibo_Ippan",

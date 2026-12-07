@@ -20,11 +20,15 @@ provides serialization support from AST and IR to `.oud`/`.oud2` strings.
 
 This crate currently supports most (but not all) of the OuDia and OuDiaSecond file formats:
 
+- Decoding Shift-JIS encoded `.oud` files
+- Decoding UTF-8 encoded `.oud2` files
 - Deserializing and serializing from source to AST and IR, and vice versa.
 - Diagrams, timetables.
   - Arrival/Departure operation trees.
 - Stations.
 - Service classes.
+- Display settings
+- Window properties
 - Helper methods for better data handling.
 
 The parser internally skips unknown fields.
