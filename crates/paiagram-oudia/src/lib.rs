@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![doc = include_str!("../README.md")]
-#![cfg_attr(docsrs, feature(doc_auto_cfg))]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub use ecow::EcoString;
 pub use time::Time;
