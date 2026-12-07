@@ -12,8 +12,8 @@ use super::Ast;
 /// **Warning:** the serializer uses `\n` line delimiters instead of `\r\n` which is commonly used
 /// in Windows, and **DOES NOT** add the [BOM] before [UTF-8] outputs. While OuDiaSecond will accept
 /// files using `\n` instead of `\r\n`, it may incorrectly interpret files without the BOM as
-/// [Shift-JIS] and therefore corrupting the output. It is the caller's responsibility to add the
-/// BOM to UTF-8 content before saving serialized contents to a file.
+/// [Shift-JIS] and therefore corrupt the output. It is the caller's responsibility to add the BOM
+/// to UTF-8 content before saving serialized contents to a file.
 ///
 /// [UTF-8]: https://en.wikipedia.org/wiki/UTF-8
 /// [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
