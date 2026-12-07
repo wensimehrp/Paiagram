@@ -79,11 +79,13 @@ impl super::Tile for RouteTimetableTile {
         ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
 
         let (station_records, columns) = if self.show_inbound {
-            let records = self.cache.station_records.make_mut().iter_mut();
+            // Inbound (upward) trips are stored in travel order, i.e. highest station
+            // index first, so the station list is reversed to match.
+            let records = self.cache.station_records.make_mut().iter_mut().rev();
             let iter = records.map(|(stn, inbound_mode, _)| (&*stn, inbound_mode));
             (Either::Left(iter), self.cache.inbound_columns.as_slice())
         } else {
-            let records = self.cache.station_records.make_mut().iter_mut().rev();
+            let records = self.cache.station_records.make_mut().iter_mut();
             let iter = records.map(|(stn, _, outbound_mode)| (&*stn, outbound_mode));
             (Either::Right(iter), self.cache.outbound_columns.as_slice())
         };
@@ -103,10 +105,10 @@ impl super::Tile for RouteTimetableTile {
         });
 
         let station_records = if self.show_inbound {
-            let iter = self.cache.station_records.iter().map(|(r, mode, _)| (r, mode));
+            let iter = self.cache.station_records.iter().rev().map(|(r, mode, _)| (r, mode));
             Either::Left(iter)
         } else {
-            let iter = self.cache.station_records.iter().rev().map(|(r, _, mode)| (r, mode));
+            let iter = self.cache.station_records.iter().map(|(r, _, mode)| (r, mode));
             Either::Right(iter)
         };
 

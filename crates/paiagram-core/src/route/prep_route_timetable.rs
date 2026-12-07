@@ -29,14 +29,14 @@ bitflags::bitflags! {
 pub struct RouteTimetable {
     /// A list of stations to display
     pub station_records: EcoVec<(StationRecord, StationDisplayMode, StationDisplayMode)>,
-    /// Inbound trips, i.e. downward trips. This is a sorted EcoVec
-    /// where each element is sorted by first [`RouteTimetableEntry::Active`] index
-    /// and time
-    pub inbound_columns: EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)>,
-    /// Outbound trips, i.e. upward trips (but outbound trips is displayed downwards).
+    /// Outbound trips, i.e. downward trips (Kudari), displayed downwards.
     /// Each element is sorted by last [`RouteTimetableEntry::Active`] index
     /// and time
     pub outbound_columns: EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)>,
+    /// Inbound trips, i.e. upward trips (Nobori). This is a sorted EcoVec
+    /// where each element is sorted by first [`RouteTimetableEntry::Active`] index
+    /// and time
+    pub inbound_columns: EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)>,
 }
 
 /// Merge new column cells into the old column.
@@ -68,12 +68,16 @@ fn merge_or_push_columns(
     mut columns: EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)>,
     new_column: &[(TEstimate, EstimateEntry, u32, f32)],
     trip_key: TripKey,
-    is_inbound: bool,
+    reverse_station_order: bool,
     station_count: usize,
 ) -> EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)> {
     puffin::profile_function!();
+    // Columns are stored in travel order, so the leading `NotInOperation` cells are the
+    // stations that are skipped *before* the first active station. Upwards (inbound)
+    // trips travel from the highest station index down, so those skipped stations are
+    // the high-index ones, counted against the reversed station order.
     let first_idx = new_column.first().unwrap().2 as usize;
-    let start_idx = if is_inbound { first_idx } else { station_count - 1 - first_idx };
+    let start_idx = if reverse_station_order { station_count - 1 - first_idx } else { first_idx };
     let new_entries: EcoVec<RouteTimetableEntry> = new_column
         .iter()
         .map(|&(es, entry, ..)| RouteTimetableEntry::Active((es, entry)))
@@ -116,13 +120,16 @@ impl RouteTimetable {
                 EcoVec::<(TripKey, EcoVec<RouteTimetableEntry>)>::new(),
             ),
             |(inbound_columns, outbound_columns), (trip_key, segments)| {
+                // Inbound trips travel towards the first station (decreasing index,
+                // "up" / Nobori); outbound trips travel towards the last station
+                // (increasing index, "down" / Kudari).
                 let new_inbound_columns = segments
                     .iter()
-                    .flat_map(|segment| segment.chunk_by(|prev, curr| prev.2 < curr.2))
+                    .flat_map(|segment| segment.chunk_by(|prev, curr| prev.2 > curr.2))
                     .filter(|segment| segment.len() >= 2);
                 let new_outbound_columns = segments
                     .iter()
-                    .flat_map(|segment| segment.chunk_by(|prev, curr| prev.2 > curr.2))
+                    .flat_map(|segment| segment.chunk_by(|prev, curr| prev.2 < curr.2))
                     .filter(|segment| segment.len() >= 2);
                 (
                     new_inbound_columns.fold(inbound_columns, |acc, new_col| {
@@ -142,10 +149,13 @@ impl RouteTimetable {
         let mut writer = Writer::from_writer(vec![]);
 
         // header
+        // Inbound columns are stored in travel order (highest station index first), so the
+        // station header is reversed to line up with them.
         writer.write_field("Trips")?;
         for s in self
             .station_records
             .iter()
+            .rev()
             .map(|(record, _, _)| {
                 record.station_key(&world.graph.nodes).and_then(|key| world.stations.get(key))
             })
@@ -161,7 +171,9 @@ impl RouteTimetable {
             let trip_name = world.trips.get(trip_key).map_or_default(|wfc| wfc.name.as_str());
             writer.write_field(trip_name)?;
             let mut written = 0;
-            for ((_, stn_display, _), entry) in std::iter::zip(&self.station_records, times) {
+            for ((_, stn_display, _), entry) in
+                std::iter::zip(self.station_records.iter().rev(), times)
+            {
                 written += 1;
                 entry_fmt_buf.clear();
                 if stn_display.contains(StationDisplayMode::ARRIVAL) {
