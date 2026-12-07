@@ -90,7 +90,7 @@ fn make_root(world: &World, route: &Wfc<paiagram_core::Route, RouteCache>) -> Ro
             name: route.name.clone(),
             outbound_short_name: None,
             inbound_short_name: None,
-            start_time: None,
+            diagram_start_time: None,
             stations,
             diagrams: vec![diagram],
             service_classes: service_classes.into_iter().map(|(_, cls)| cls).collect(),

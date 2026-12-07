@@ -24,7 +24,7 @@ ir_enum! {
     Inbound  => "Nobori",
 }
 
-/// Service mode of each entry
+/// How a trip visits a station
 #[derive(Clone, Debug, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u32)]
@@ -234,6 +234,7 @@ fn locate_hierarchy_target<'ir>(
 ir! {
     Trip;
     direction:           Ident(Direction)  => Pair("Houkou", first_str_parse),
+    /// Index into the trip's [`crate::ServiceClass`].
     service_class_idx:   Option(usize)     => Pair("Syubetsu", first_str_parse),
     /// Operational call sign. E.g. "M1123", "L357".
     call_sign:           Option(EcoString) => Pair("Ressyabangou", first_str),
@@ -242,6 +243,33 @@ ir! {
     /// Number for passenger train. E.g. "11", "22". Combine with the name to get "Azusa 11",
     /// "Hikari 3", "Kodama 56", etc..
     number:              Option(EcoString) => Pair("Gousuu", first_str),
+    /// The trip's timetable. The timetable must align with its direction, and the length of the
+    /// timetable must equal to the station count. E.g. for a simple railway system with stations
+    /// A, B, C, and D, suppose the outbound direction (i.e. "Kudari") is A -> D, and the inbound
+    /// direction (i.e. "Nobori") is D -> A. An outbound trip running from A to C
+    /// would have the following timetable:
+    /// ```ignore
+    /// use paiagram_oudia::ServiceMode::*;
+    /// vec![
+    ///     TimetableEntry { service_mode: Stop, .. },        // A
+    ///     TimetableEntry { service_mode: Pass, .. },        // B
+    ///     TimetableEntry { service_mode: Pass, .. },        // C
+    ///     TimetableEntry { service_mode: NoOperation, .. }, // D
+    /// ];
+    /// ```
+    /// Even though the trip only runs from A to C, the last station must also be included in the
+    /// timetable representation.
+    ///
+    /// Likewise, an inbound trip running from B to A would look like this:
+    /// ```ignore
+    /// use paiagram_oudia::ServiceMode::*;
+    /// vec![
+    ///     TimetableEntry { service_mode: NoOperation, .. }, // D
+    ///     TimetableEntry { service_mode: NoOperation, .. }, // C
+    ///     TimetableEntry { service_mode: Stop, .. },        // B
+    ///     TimetableEntry { service_mode: Stop, .. },        // A
+    /// ];
+    /// ```
     timetable:           Ident(Vec<TimetableEntry>)
                       => Custom("EkiJikoku", "Operation", parse_timetable_entries),
     comment:             Option(EcoString) => Pair("Bikou", first_str),

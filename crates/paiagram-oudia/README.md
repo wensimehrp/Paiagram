@@ -15,6 +15,10 @@ The crate has these main goals:
 - Provide serialization support from AST and IR to `.oud`/`.oud2` strings, and from and to a format
   of your choice, via the `serde` feature.
 
+In addition, each IR field has their OuDia counterpart documented as an alias. You can directly
+search field names in `.oud` files to get their Rust counterpart. E.g. Searching "Ressyabangou" will
+get you `Trip.call_sign`.
+
 This crate only supports a specific set of OuDia and OuDiaSecond formats. Check out [`FileFormat`]
 for details. Take a look at [`parse_utf8`] and [`Root`] to get started!
 
