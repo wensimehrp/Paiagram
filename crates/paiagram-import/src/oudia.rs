@@ -3,29 +3,26 @@ use std::num::NonZeroU32;
 use ecow::EcoVec;
 use egui::Color32;
 use itertools::Itertools;
+use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
+use paiagram_core::time::TimetableTime;
+use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
+use paiagram_core::{
+    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
+    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
+};
 use paiagram_oudia::{
     ServiceMode, StationTimetableMode, Time as OudTime, parse_shift_jis, parse_utf8,
 };
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
-use crate::route::{RouteInterval, RouteIntervals, StationRecord};
-use crate::time::TimetableTime;
-use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
-use crate::{
-    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
-    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
-};
-
 pub(super) enum OudFileType<'a> {
     OuDiaSecond(&'a str),
     OuDia(&'a [u8]),
 }
 
-impl From<OudTime> for TimetableTime {
-    fn from(value: OudTime) -> Self {
-        Self(value.seconds())
-    }
+fn timetable_time(time: OudTime) -> TimetableTime {
+    TimetableTime(time.seconds())
 }
 
 pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::error::Error>> {
@@ -78,12 +75,16 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
                 let (arr_or_pass, dep) = match (
                     entry.service_mode.clone(), entry.arrival_time, entry.departure_time
                 ) {
-                    (Pass, Some(arr), _) => (At(arr.into()), None),
+                    (Pass, Some(arr), _) => (At(timetable_time(arr)), None),
                     (Pass, None, _) => (Flexible, None),
-                    (Stop, Some(arr), Some(dep)) if arr == dep => (At(arr.into()), Some(Flexible)),
-                    (Stop, Some(arr), Some(dep)) => (At(arr.into()), Some(At(dep.into()))),
-                    (Stop, Some(arr), None) => (At(arr.into()), Some(Flexible)),
-                    (Stop, None, Some(dep)) => (Flexible, Some(At(dep.into()))),
+                    (Stop, Some(arr), Some(dep)) if arr == dep => {
+                        (At(timetable_time(arr)), Some(Flexible))
+                    }
+                    (Stop, Some(arr), Some(dep)) => {
+                        (At(timetable_time(arr)), Some(At(timetable_time(dep))))
+                    }
+                    (Stop, Some(arr), None) => (At(timetable_time(arr)), Some(Flexible)),
+                    (Stop, None, Some(dep)) => (Flexible, Some(At(timetable_time(dep)))),
                     (Stop, None, None) => (Flexible, Some(Flexible)),
                     (NoOperation, ..) => {
                         unreachable!("`trip_views` must not return any entries with no operation service mode");
@@ -166,10 +167,11 @@ fn make_station_lookup<'oudia>(
         map.entry(stn.name.as_str()).or_insert_with(|| {
             let node_key = NodeKey::new();
             let stn_key = StationKey::new();
-            world.graph.nodes.insert(
-                node_key,
-                Wfc::new(Node { name: stn.name.clone(), parent: stn_key, pos: Coord::ZERO }),
-            );
+            world.graph.insert_node(node_key, Node {
+                name: stn.name.clone(),
+                parent: stn_key,
+                pos: Coord::ZERO,
+            });
             world
                 .stations
                 .insert(stn_key, Wfc::new(Station { name: stn.name.clone(), pos: Coord::ZERO }));
@@ -186,7 +188,7 @@ mod test {
 
     #[test]
     fn test_generate() -> V {
-        let test_str = include_str!("../../../paiagram-oudia/test/sample.oud2");
+        let test_str = include_str!("../../paiagram-oudia/test/sample.oud2");
         let imported = parse_oudia(OudFileType::OuDiaSecond(test_str))?;
         dbg!(imported);
         Ok(())
@@ -194,13 +196,13 @@ mod test {
 
     #[test]
     fn sample_applies_cleanly() -> V {
-        let test_str = include_str!("../../../paiagram-oudia/test/sample.oud2");
+        let test_str = include_str!("../../paiagram-oudia/test/sample.oud2");
         let imported = parse_oudia(OudFileType::OuDiaSecond(test_str))?;
         assert!(!imported.trips.is_empty(), "sample should contain trips");
         // Applying the imported world is what runs `update_diff`, which looks up the
         // interval between each pair of consecutive trip entries.
-        let mut world = crate::World::default();
-        world.update(|_| imported.clone());
+        let mut source = paiagram_core::Source::new();
+        source.import(imported, paiagram_core::ImportMode::Replace).unwrap();
         Ok(())
     }
 }

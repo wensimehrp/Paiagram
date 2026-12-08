@@ -4,7 +4,6 @@
 
 pub mod colors;
 mod graph;
-pub mod import;
 mod interval;
 mod key_gen;
 mod make_type;
@@ -15,9 +14,6 @@ pub mod spatial_index;
 pub mod trip;
 pub mod units;
 mod world;
-
-#[cfg(test)]
-mod test;
 
 use std::num::NonZeroU32;
 use std::ops::{Deref, DerefMut};
@@ -38,8 +34,15 @@ use smallvec::SmallVec;
 use spatial_index::SpatialCache;
 pub use units::*;
 
-use crate::import::ImportMode;
 use crate::trip::TripSchedule;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ImportMode {
+    /// Keep the current world and add the imported entities to it.
+    Merge,
+    /// Discard the current world and replace it with the imported one.
+    Replace,
+}
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 pub struct WorldFieldContainer<D, C> {

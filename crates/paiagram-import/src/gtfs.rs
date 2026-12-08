@@ -18,16 +18,14 @@ use ecow::EcoVec;
 use ecow::string::ToEcoString;
 use egui::Color32;
 use gtfs_structures::{Gtfs, Stop};
-use smallvec::SmallVec;
-
-use crate::graph::IntervalDirection;
-use crate::route::{RouteInterval, RouteIntervals, StationRecord};
-use crate::time::TimetableTime;
-use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
-use crate::{
-    Coord, Interval, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass, ServiceClassKey,
-    Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
+use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
+use paiagram_core::time::TimetableTime;
+use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
+use paiagram_core::{
+    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
+    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
 };
+use smallvec::SmallVec;
 
 /// The position of a GTFS stop. Missing coordinates default to `(0, 0)`.
 fn stop_lonlat(stop: &Stop) -> Coord {

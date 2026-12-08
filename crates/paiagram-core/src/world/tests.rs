@@ -5,7 +5,6 @@ use smallvec::smallvec;
 
 use super::*;
 use crate::graph::IntervalDirection;
-use crate::import::{ImportMode, ImportType, make_world};
 use crate::time::TimetableTime;
 use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use crate::{
@@ -170,15 +169,11 @@ fn updating_a_trips_vehicles_moves_its_cache_entry() {
 }
 
 #[test]
-fn undoing_imports_matches_removing_their_worlds() -> Result<(), Box<dyn std::error::Error>> {
-    use ImportMode::{Merge, Replace};
+fn undoing_imports_matches_removing_their_worlds() {
+    use crate::ImportMode::{Merge, Replace};
 
-    let bytes = include_bytes!("../../../paiagram-oudia/test/sample.oud2");
-    let imported = [
-        make_world(bytes, ImportType::OuDiaSecond)?,
-        make_world(bytes, ImportType::OuDiaSecond)?,
-        make_world(bytes, ImportType::OuDiaSecond)?,
-    ];
+    // Each call yields a structurally identical world with distinct keys.
+    let imported = [populated_world().0, populated_world().0, populated_world().0];
 
     for modes in [
         [Replace, Replace, Replace],
@@ -224,6 +219,4 @@ fn undoing_imports_matches_removing_their_worlds() -> Result<(), Box<dyn std::er
         source.undo().unwrap();
         assert_same_world(&source.world, &World::default());
     }
-
-    Ok(())
 }

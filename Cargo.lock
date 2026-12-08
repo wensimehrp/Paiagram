@@ -4547,6 +4547,7 @@ dependencies = [
  "paiagram-core",
  "paiagram-export",
  "paiagram-extensions",
+ "paiagram-import",
  "paiagram-rw",
  "paiagram-selection",
  "parking_lot",
@@ -4584,14 +4585,11 @@ dependencies = [
  "derive_more",
  "ecow",
  "egui",
- "encoding_rs",
  "fdg-sim",
- "gtfs-structures",
  "imbl",
  "itertools 0.14.0",
  "log",
  "nohash-hasher",
- "paiagram-oudia",
  "paiagram-rw",
  "parking_lot",
  "paste",
@@ -4601,7 +4599,6 @@ dependencies = [
  "rstar 0.12.2",
  "rustc-hash 2.1.3",
  "serde",
- "serde_json",
  "smallvec 2.0.0-rc.1",
  "thin-vec",
  "web-time",
@@ -4641,6 +4638,27 @@ name = "paiagram-i18n"
 version = "0.2.0"
 dependencies = [
  "fluent",
+]
+
+[[package]]
+name = "paiagram-import"
+version = "0.2.0"
+dependencies = [
+ "ecow",
+ "egui",
+ "gtfs-structures",
+ "itertools 0.14.0",
+ "log",
+ "paiagram-core",
+ "paiagram-oudia",
+ "paiagram-rw",
+ "pretty_assertions",
+ "puffin",
+ "rstest",
+ "rustc-hash 2.1.3",
+ "serde",
+ "serde_json",
+ "smallvec 2.0.0-rc.1",
 ]
 
 [[package]]

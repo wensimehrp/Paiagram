@@ -4,8 +4,7 @@ use std::sync::{OnceLock, mpsc};
 
 use egui::Ui;
 use log::{error, info, warn};
-use paiagram_core::import::ImportMode;
-use paiagram_core::{SaveData, Source, World};
+use paiagram_core::{ImportMode, SaveData, Source, World};
 #[cfg(target_arch = "wasm32")]
 use paiagram_rw::SaveCategory;
 use paiagram_rw::{ExportObject, LoadResult, WriteResult};

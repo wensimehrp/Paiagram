@@ -8,20 +8,19 @@ use ecow::string::ToEcoString;
 use egui::Color32;
 use itertools::Itertools;
 use log::warn;
+use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
+use paiagram_core::time::{TTime, TimetableTime};
+use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
+use paiagram_core::units::distance::Distance;
+use paiagram_core::{
+    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
+    ServiceClassKey, Station as PaiagramStation, StationKey, StrokeStyle, Trip as PaiagramTrip,
+    TripKey, Wfc, World,
+};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 use serde_json;
 use smallvec::SmallVec;
-
-use crate::graph::IntervalDirection;
-use crate::route::{RouteInterval, RouteIntervals, StationRecord};
-use crate::time::{TTime, TimetableTime};
-use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
-use crate::units::distance::Distance;
-use crate::{
-    Coord, Interval, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass, ServiceClassKey,
-    Station as PaiagramStation, StationKey, StrokeStyle, Trip as PaiagramTrip, TripKey, Wfc, World,
-};
 
 /// The root structure of the qETRC JSON data
 #[derive(Deserialize)]
@@ -29,7 +28,7 @@ struct Root<'a> {
     // qetrc_release: u32,
     // qetrc_version: String,
     /// Trains in the original qETRC data. Each "train" corresponds to a
-    /// [`crate::trip::Trip`] in Paiagram.
+    /// [`paiagram_core::trip::Trip`] in Paiagram.
     #[serde(rename = "trains", default, borrow)]
     trips: Vec<Trip<'a>>,
     // qETRC has the line field and the lines array, both contains line data.
@@ -41,9 +40,9 @@ struct Root<'a> {
     /// qETRC.
     #[serde(default)]
     lines: Vec<Line<'a>>,
-    /// Vehicles in the qETRC data.
-    #[serde(rename = "circuits", default)]
-    vehicles: Vec<Vehicle<'a>>,
+    // /// Vehicles in the qETRC data.
+    // #[serde(rename = "circuits", default)]
+    // vehicles: Vec<Vehicle<'a>>,
     #[serde(default)]
     config: Config<'a>,
 }
@@ -85,8 +84,8 @@ struct Trip<'a> {
 struct TimetableEntry<'a> {
     /// Whether the train would stop and load/unload passengers or freight at
     /// the station.
-    #[serde(rename = "business")]
-    would_stop: Option<bool>,
+    // #[serde(rename = "business")]
+    // would_stop: Option<bool>,
     /// Arrival time in "HH:MM:SS" format. Chinese: "到达时间".
     #[serde(rename = "ddsj")]
     arr: &'a str,
@@ -98,24 +97,24 @@ struct TimetableEntry<'a> {
     station_name: Cow<'a, str>,
 }
 
-#[derive(Deserialize)]
-struct Vehicle<'a> {
-    /// Vehicle model
-    #[serde(rename = "model")]
-    make: Cow<'a, str>,
-    /// Vehicle name
-    name: Cow<'a, str>,
-    /// Services that the vehicle runs.
-    #[serde(default, rename = "order")]
-    services: Vec<VehicleServiceEntry<'a>>,
-}
-
-#[derive(Deserialize)]
-struct VehicleServiceEntry<'a> {
-    /// Service number of the service. Chinese: 车次
-    #[serde(rename = "checi")]
-    service_number: Cow<'a, str>,
-}
+// #[derive(Deserialize)]
+// struct Vehicle<'a> {
+//     /// Vehicle model
+//     #[serde(rename = "model")]
+//     make: Cow<'a, str>,
+//     /// Vehicle name
+//     name: Cow<'a, str>,
+//     /// Services that the vehicle runs.
+//     #[serde(default, rename = "order")]
+//     services: Vec<VehicleServiceEntry<'a>>,
+// }
+//
+// #[derive(Deserialize)]
+// struct VehicleServiceEntry<'a> {
+//     /// Service number of the service. Chinese: 车次
+//     #[serde(rename = "checi")]
+//     service_number: Cow<'a, str>,
+// }
 
 #[derive(Deserialize, Default)]
 struct Config<'a> {

@@ -1,7 +1,7 @@
 use std::sync::mpsc;
 
-use paiagram_core::World;
-use paiagram_core::import::{ImportMode, ImportType, make_world};
+use paiagram_core::{ImportMode, World};
+use paiagram_import::{ImportType, make_world};
 use paiagram_rw::LoadResult;
 use rfd::AsyncFileDialog;
 

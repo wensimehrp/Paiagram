@@ -1,12 +1,13 @@
-//! # Import
-//! Handles foreign formats such as GTFS Schedule, qETRC/pyETRC, and OuDiaSecond.
+// SPDX-License-Identifier: MPL-2.0
+#![doc = include_str!("../README.md")]
 
 use std::io;
 
-use crate::World;
-use crate::import::oudia::OudFileType;
-use crate::time::TimetableDuration;
-use crate::units::time::TimetableTime;
+use paiagram_core::World;
+use paiagram_core::time::TimetableDuration;
+use paiagram_core::units::time::TimetableTime;
+
+use crate::oudia::OudFileType;
 
 mod gtfs;
 mod oudia;
@@ -22,14 +23,6 @@ fn normalize_times<'a>(mut time_iter: impl Iterator<Item = &'a mut TimetableTime
         }
         previous_time = *time;
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ImportMode {
-    /// Keep the current world and add the imported entities to it.
-    Merge,
-    /// Discard the current world and replace it with the imported one.
-    Replace,
 }
 
 #[derive(Clone, Copy)]
@@ -81,7 +74,7 @@ pub fn make_world(
         }
         ImportType::Gtfs => gtfs::parse_gtfs(data),
         ImportType::PaiagramPaia => {
-            Ok(crate::SaveData::from_reader(data).map_err(io::Error::other)?.into_world())
+            Ok(paiagram_core::SaveData::from_reader(data).map_err(io::Error::other)?.into_world())
         }
         ImportType::PaiagramRon => todo!(),
         #[cfg(debug_assertions)]
