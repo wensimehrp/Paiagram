@@ -30,8 +30,8 @@ impl TravelMode {
     pub fn to_oud2_string(self, show_seconds: bool) -> String {
         match self {
             Self::At(t) => t.to_oud2_string(show_seconds),
-            Self::For(d) => "temp".to_string(),
-            Self::Flexible => "O".into(),
+            Self::For(_d) => "temp".to_string(),
+            Self::Flexible => "○".into(),
         }
     }
     pub fn at(self) -> Option<TimetableTime> {

@@ -51,11 +51,11 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
         RouteKey::new(),
         Wfc::new(Route {
             name: route.name.clone(),
-            intervals: RouteIntervals(
+            intervals: RouteIntervals::new(
                 stations
                     .iter()
                     .map(|stn| RouteInterval {
-                        station_record: StationRecord::All(
+                        source_station: StationRecord::All(
                             station_lookup.get(stn.name.as_str()).unwrap().1,
                         ),
                         milestone: None,

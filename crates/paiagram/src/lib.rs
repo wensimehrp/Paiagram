@@ -21,7 +21,6 @@ use egui::*;
 use egui_i18n::tr;
 pub use emergency_save::setup_emergency_save;
 use log::info;
-use paiagram_core::RouteKey;
 use paiagram_core::import::{ImportMode, ImportType};
 use paiagram_core::time::TimetableTime;
 use paiagram_export::{ExportGtfs, ExportOuDia};

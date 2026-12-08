@@ -96,8 +96,7 @@ fn new_document(
     font: Font,
 ) -> Option<Vec<u8>> {
     let route = world.routes.get(&route_key)?;
-    let (station_heights, station_names, total_height_mm) =
-        station_lines(world, &route.intervals.0);
+    let (station_heights, station_names, total_height_mm) = station_lines(world, &route.intervals);
 
     // Time span covered by the Marey chart, padded a little on both sides. When the cache is empty,
     // fall back to a whole day so there is still something to look at.
@@ -218,7 +217,7 @@ fn station_lines(
     let mut total = 0.0_f64;
     for interval in intervals {
         heights.push(CanvasLength(total));
-        names.push(station_name(world, &interval.station_record).unwrap_or_default());
+        names.push(station_name(world, &interval.source_station).unwrap_or_default());
         total += interval.canvas_length.unwrap_or_else(|| CanvasLength::from_cm(1.5)).0;
     }
     (heights, names, total)
@@ -242,7 +241,7 @@ fn time_range(cache: &MareyCache) -> Option<(i64, i64)> {
     let mut max = i64::MIN;
     for polylines in cache.map.values() {
         for polyline in polylines {
-            for (estimate, _entry, _idx, _progress) in polyline {
+            for (estimate, _entry, _coord) in polyline {
                 let arr = estimate.arr.to_ticks().0;
                 let dep = estimate.dep.to_ticks().0;
                 min = min.min(arr).min(dep);
@@ -339,13 +338,11 @@ fn draw_trips(
             // Each entry spans `arr`..`dep` at one placement, so it contributes two points at
             // the same height (mirroring the Marey tile's CPU drawing).
             let mut points = Vec::with_capacity(polyline.len() * 2);
-            for (estimate, _entry, idx, progress) in polyline {
-                let (Some(start), Some(end)) =
-                    (station_heights.get(*idx as usize), station_heights.get(*idx as usize + 1))
-                else {
-                    continue;
-                };
-                let y_mm = start.0 + (end.0 - start.0) * *progress as f64;
+            for (estimate, _entry, coord) in polyline {
+                let (idx, progress) = coord.interval_and_fraction();
+                let start = station_heights[idx as usize];
+                let end = station_heights.get(idx as usize).copied().unwrap_or(start);
+                let y_mm = start.0 + (end.0 - start.0) * progress as f64;
                 let y = to_y(y_mm);
                 points.push((to_x(estimate.arr.to_ticks().0), y));
                 points.push((to_x(estimate.dep.to_ticks().0), y));

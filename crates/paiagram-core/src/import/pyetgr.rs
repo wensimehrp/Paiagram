@@ -165,7 +165,7 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
             let node_key = NodeKey::new();
             let node_info = Node { name: station_name, parent: stn_key, pos: Coord::ZERO };
             route_intervals.push(RouteInterval {
-                station_record: StationRecord::All(stn_key),
+                source_station: StationRecord::All(stn_key),
                 milestone: Some(Distance::from_km(station.distance_km)),
                 canvas_length: None,
                 nodes: EcoVec::new(),
@@ -178,7 +178,7 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
             RouteKey::new(),
             Wfc::new(Route {
                 name: line.name.to_eco_string(),
-                intervals: RouteIntervals(route_intervals),
+                intervals: RouteIntervals::new(route_intervals),
             }),
         );
     }

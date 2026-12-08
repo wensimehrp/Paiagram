@@ -44,7 +44,7 @@ use crate::trip::TripSchedule;
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 pub struct WorldFieldContainer<D, C> {
     #[serde(flatten)]
-    pub data: D,
+    data: D,
     #[serde(skip)]
     pub cache: C,
 }
@@ -69,9 +69,9 @@ impl<D, C> WorldFieldContainer<D, C> {
     {
         Self { data, cache: C::default() }
     }
-    fn new_with_cache(data: D, cache: C) -> Self {
-        Self { data, cache }
-    }
+    // fn new_with_cache(data: D, cache: C) -> Self {
+    //     Self { data, cache }
+    // }
 }
 
 pub type Wfc<D, C> = WorldFieldContainer<D, C>;

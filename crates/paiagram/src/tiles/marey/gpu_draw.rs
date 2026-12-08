@@ -35,7 +35,8 @@ impl MareyCallback {
             navi.offset_y() as f32,
             navi.x_per_screen_unit_f64() as f32,
             navi.y_per_screen_unit().0 as f32,
-            1.0, // value always overwritten
+            1.0,                        // value always overwritten
+            self.stations.len() as u32, // station heights uploaded below
         );
     }
 
@@ -61,10 +62,7 @@ impl MareyCallback {
                 continue;
             };
             let style = trip.service_class.and_then(|key| world.service_classes.get(&key)).map_or(
-                gpu_trip::Style {
-                    thickness: 1.0,
-                    fill_rgba: 0x808080ff,
-                },
+                gpu_trip::Style { thickness: 1.0, fill_rgba: 0x808080ff },
                 |class| gpu_trip::Style {
                     thickness: class.style.width as f32 * 1.0,
                     fill_rgba: u32::from_be_bytes(class.style.color.to_array()),
@@ -73,12 +71,11 @@ impl MareyCallback {
             for polyline in polylines {
                 // One entry per point of the polyline.
                 let base = self.entry_segments.len();
-                for &(estimate, _entry, index, progress) in polyline {
+                for &(estimate, _entry, coord) in polyline {
                     self.entry_segments.push(gpu_trip::EntrySegment {
                         arr_seconds: estimate.arr.0,
                         dep_seconds: estimate.dep.0,
-                        curr_index: index,
-                        curr_progress: progress,
+                        curr_coord: coord.0,
                         connects_to_prev: 0,
                         connects_to_next: 0,
                         style,
@@ -174,10 +171,7 @@ impl GlobalMareyRendererResources {
             cache: None,
         });
 
-        Self {
-            pipeline,
-            per_tile_resources: RouteKeyHashMap::default(),
-        }
+        Self { pipeline, per_tile_resources: RouteKeyHashMap::default() }
     }
 }
 
@@ -193,13 +187,7 @@ impl PerTileMareyRendererResources {
         let stations = storage_buffer(device, STATION_SIZE, "marey stations");
         let bind_group = make_bind_group(device, &uniforms, &entry_segments, &stations);
 
-        Self {
-            uniforms,
-            entry_segments,
-            stations,
-            bind_group,
-            instance_count: 0,
-        }
+        Self { uniforms, entry_segments, stations, bind_group, instance_count: 0 }
     }
 }
 
@@ -302,9 +290,6 @@ impl egui_wgpu::CallbackTrait for MareyCallback {
         }
         render_pass.set_pipeline(&global.pipeline);
         render_pass.set_bind_group(0, resources.bind_group.inner(), &[]);
-        render_pass.draw(
-            0..gpu_trip::SEGMENT_MESH_LENGTH,
-            0..resources.instance_count,
-        );
+        render_pass.draw(0..gpu_trip::SEGMENT_MESH_LENGTH, 0..resources.instance_count);
     }
 }

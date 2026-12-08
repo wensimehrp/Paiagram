@@ -2,7 +2,7 @@ use ecow::eco_vec;
 use egui::*;
 use either::Either;
 use imbl::ordmap::DiffItem;
-use paiagram_core::route::MareyCache;
+use paiagram_core::route::{MareyCache, MareyCoord};
 use paiagram_core::time::{Tick, TimetableTime};
 use paiagram_core::trip::{TEntry, TEntryId, TEstimate, TravelMode, TripSchedule};
 use paiagram_core::{CanvasLength, Route, RouteCache, RouteKey, Trip, TripKey, Wfc, World};
@@ -350,11 +350,11 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
         return;
     };
 
-    let (station_heights, max_height) = route.intervals.0.iter().fold(
-        (Vec::with_capacity(route.intervals.0.len()), CanvasLength::ZERO),
+    let (station_heights, max_height) = route.intervals.iter().fold(
+        (Vec::with_capacity(route.intervals.len()), CanvasLength::ZERO),
         |(mut acc, height_so_far), interval| {
             let Some(station) = interval
-                .station_record
+                .source_station
                 .station_key(app.graph.nodes())
                 .and_then(|key| app.stations.get(key))
             else {
@@ -419,8 +419,8 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
         } else if response.double_clicked()
             // TODO: also show the route when hovering in another trip panel?
             && let Some(station_idx) = find_nearest_station_idx_from_pos(&station_heights, pointer_pos, &tile.navi)
-            && let interval = &route.intervals.0[station_idx]
-            && let Some(station_key) = interval.station_record.station_key(app.graph.nodes())
+            && let interval = &route.intervals[station_idx]
+            && let Some(station_key) = interval.source_station.station_key(app.graph.nodes())
             && let Some(station) = app.stations.get(station_key)
             && let Some(node) = station.cache.nodes.first()
         {
@@ -493,8 +493,8 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
             && let Some(pointer_pos) = ui.pointer_hover_pos()
             && let Some(station_idx) =
                 find_nearest_station_idx_from_pos(&station_heights, pointer_pos, &tile.navi)
-            && let Some(interval) = route.intervals.0.get(station_idx)
-            && let Some(station_key) = interval.station_record.station_key(app.graph.nodes())
+            && let Some(interval) = route.intervals.get(station_idx)
+            && let Some(station_key) = interval.source_station.station_key(app.graph.nodes())
             && let Some(station) = app.stations.get(station_key)
             && let Some(node) = station.cache.nodes.first()
         {
@@ -557,11 +557,14 @@ fn select_trip_from_pos(
     const SELECT_RADIUS: f32 = 7.0;
     // The same point mapping as when drawing (see the display zone in `main_display`), so that
     // what is selected matches what is drawn. Each entry spans `arr`..`dep` at one placement.
-    let points = |estimate: &TEstimate, idx: u32, progress: f32| {
+    let points = |estimate: &TEstimate, coord: MareyCoord| {
         let x1 = tile.navi.logical_x_to_screen_x(estimate.arr.to_ticks());
         let x2 = tile.navi.logical_x_to_screen_x(estimate.dep.to_ticks());
-        let curr_y = tile.navi.logical_y_to_screen_y(station_heights[idx as usize]);
-        let next_y = tile.navi.logical_y_to_screen_y(station_heights[idx as usize + 1]);
+        let (idx, progress) = coord.interval_and_fraction();
+        let idx = idx as usize;
+        let curr_y = tile.navi.logical_y_to_screen_y(station_heights[idx]);
+        let next_y =
+            station_heights.get(idx + 1).map_or(curr_y, |h| tile.navi.logical_y_to_screen_y(*h));
         let y = lerp(curr_y..=next_y, progress);
         [Pos2::new(x1, y), Pos2::new(x2, y)]
     };
@@ -576,8 +579,8 @@ fn select_trip_from_pos(
         .flat_map(|(k, v)| v.iter().map(move |l| (k, l)))
         .flat_map(|(k, l)| l.array_windows().map(move |w| (k, w)))
         .find_map(|(key, [curr, next])| {
-            let [curr_arr, curr_dep] = points(&curr.0, curr.2, curr.3);
-            let [next_arr, next_dep] = points(&next.0, next.2, next.3);
+            let [curr_arr, curr_dep] = points(&curr.0, curr.2);
+            let [next_arr, next_dep] = points(&next.0, next.2);
             // The segments the drawing produces between two consecutive entries: the dwell at
             // the first, the travel between them, and the dwell at the second.
             (hit(curr_arr, curr_dep) || hit(curr_dep, next_arr) || hit(next_arr, next_dep))
@@ -619,7 +622,7 @@ fn paint_time_cursor(
     app: &App,
 ) {
     let stroke = Stroke::new(1.5, Color32::RED);
-    let (pointer_t, pointer_distance) = navi.screen_pos_to_xy(pointer_pos);
+    let (pointer_t, _) = navi.screen_pos_to_xy(pointer_pos);
     let Some(station_idx) = find_nearest_station_idx_from_pos(station_heights, pointer_pos, navi)
     else {
         return;
@@ -662,8 +665,8 @@ fn paint_time_cursor(
         FontId::proportional(13.0),
         ui.visuals().strong_text_color(),
     );
-    let station_name = route.intervals.0[station_idx]
-        .station_record
+    let station_name = route.intervals[station_idx]
+        .source_station
         .station_key(app.graph.nodes())
         .and_then(|key| app.stations.get(key))
         .map_or("Unknown", |wfc| wfc.name.as_str());

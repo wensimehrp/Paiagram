@@ -18,6 +18,8 @@ struct Uniforms {
     x_per_tick: f32,
     y_per_canvas_length: f32,
     pixels_per_point: f32,
+    /// Number of station heights in `stations`.
+    station_count: u32,
 }
 
 struct Tick {
@@ -31,8 +33,7 @@ struct CanvasLength {
 struct EntrySegment {
     arr_seconds: i32,
     dep_seconds: i32,
-    curr_index: u32,
-    curr_progress: f32,
+    curr_coord: u32,
     connects_to_prev: u32, // TODO: make this more compact
     connects_to_next: u32,
     style: Style,
@@ -54,6 +55,8 @@ var<storage, read> entry_segments: array<EntrySegment>;
 var<storage, read> stations: array<CanvasLength>;
 
 const TICKS_PER_SECOND: i32 = 100;
+/// Matches `paiagram_core::route::MareyCoord::SUBDIVISION_LEN`.
+const SUBDIVISION_LEN: u32 = 65536u;
 
 fn seconds_to_screen_x(secs: i32) -> f32 {
     // let repeat_offset_ticks = repeat * uniforms.repeat_interval_ticks;
@@ -67,9 +70,18 @@ fn height_to_screen_y(height: CanvasLength) -> f32 {
 
 /// Screen height of the entry's node on the centre line.
 fn entry_height(entry: EntrySegment) -> f32 {
-    let source_y = height_to_screen_y(stations[entry.curr_index]);
-    let target_y = height_to_screen_y(stations[entry.curr_index + 1u]);
-    return mix(source_y, target_y, entry.curr_progress);
+    let station_count = uniforms.station_count;
+    if station_count < 2u {
+        return 0.0;
+    }
+    // The final station sits on the boundary after the last interval, so clamp to the last real
+    // interval and let the fraction reach 1.
+    let max_interval = station_count - 2u;
+    let interval = min(entry.curr_coord / SUBDIVISION_LEN, max_interval);
+    let fraction = f32(entry.curr_coord - interval * SUBDIVISION_LEN) / f32(SUBDIVISION_LEN);
+    let source_y = height_to_screen_y(stations[interval]);
+    let target_y = height_to_screen_y(stations[interval + 1u]);
+    return mix(source_y, target_y, fraction);
 }
 
 fn entry_arrival(entry: EntrySegment) -> vec2<f32> {

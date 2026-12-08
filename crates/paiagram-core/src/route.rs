@@ -15,6 +15,7 @@ mod prep_route_timetable;
 pub use prep_route_timetable::{
     RouteTimetable, RouteTimetableEntry, RouteTimetableExport, StationDisplayMode,
 };
+use thin_vec::ThinVec;
 
 use crate::graph::Graph;
 use crate::trip::{EstimateEntry, TEstimate, TripSchedule};
@@ -28,7 +29,7 @@ use crate::{
 pub enum StationRecord {
     /// All platforms
     All(StationKey),
-    /// Some platforms
+    /// A subset of the platforms. All node keys MUST have the same parent
     Some(EcoVec<NodeKey>),
 }
 
@@ -57,25 +58,27 @@ impl StationRecord {
 /// An interval on the route
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct RouteInterval {
-    pub station_record: StationRecord,
-    /// Optional milestone to be displayed
+    /// The station record of the starting station.
+    pub source_station: StationRecord,
+    /// Optional milestone to be displayed on the starting station.
     pub milestone: Option<Distance>,
+    /// The length of the interval on the canvas.
     pub canvas_length: Option<CanvasLength>,
+    /// What nodes are contained within this interval, excluding any nodes that
+    /// belongs to the starting station and next interval's starting station.
     pub nodes: EcoVec<NodeKey>,
 }
 
 impl RouteInterval {
     /// Generates the progresses of each node in the interval between the current station record and
     /// the next station record.
-    ///
-    /// Each item in the output iterator is sorted.
     fn progresses<'a>(
         &'a self,
         world: &'a World,
         next_stn_nodes: &'a [NodeKey],
-    ) -> impl Iterator<Item = (NodeKey, Option<f32>)> + 'a {
-        let curr_stn_nodes = self.station_record.nodes(&world.stations);
-        iter::chain(&self.nodes, curr_stn_nodes)
+    ) -> impl Iterator<Item = (NodeKey, Option<u16>)> + 'a {
+        let curr_stn_nodes = self.source_station.nodes(&world.stations);
+        iter::chain(curr_stn_nodes, &self.nodes)
             .map(|node_key| {
                 (
                     *node_key,
@@ -88,10 +91,7 @@ impl RouteInterval {
                     ),
                 )
             })
-            .sorted_by(|&(_, a), (_, b)| match (a, b) {
-                (Some(x), Some(y)) => x.total_cmp(y),
-                _ => a.is_some().cmp(&b.is_some()),
-            })
+            .sorted_by_key(|(_, progress)| *progress)
     }
 }
 
@@ -102,7 +102,7 @@ fn gen_progress(
     interval_nodes: &[NodeKey],
     curr_stn_nodes: &[NodeKey],
     next_stn_nodes: &[NodeKey],
-) -> Option<f32> {
+) -> Option<u16> {
     let is_part_of_interval = |key: &NodeKey| {
         curr_stn_nodes.contains(key) || interval_nodes.contains(key) || next_stn_nodes.contains(key)
     };
@@ -118,72 +118,129 @@ fn gen_progress(
         .into_iter()
         .filter_map(|source| dijkstra(source, successors, |node| *node == *current_node))
         .map(|(_, distance)| distance)
-        .min()?
-        .0 as f32;
+        .min()?;
+    if distance_to_source == Distance::ZERO {
+        return Some(0);
+    }
     let distance_to_target = next_stn_nodes
         .into_iter()
         .filter_map(|source| dijkstra(source, successors, |node| *node == *current_node))
         .map(|(_, distance)| distance)
-        .min()?
-        .0 as f32;
-    let ratio = distance_to_source / (distance_to_source + distance_to_target);
-    Some(if ratio.is_nan() { 0.0 } else { ratio })
+        .min()?;
+    let ratio = distance_to_source.0 as f64 / (distance_to_source + distance_to_target).0 as f64;
+    Some((ratio * u16::MAX as f64) as u16)
 }
 
-#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
-pub struct RouteIntervals(pub EcoVec<RouteInterval>);
+/// A point on a Marey line.
+pub type MareyPoint = (TEstimate, EstimateEntry, MareyCoord);
+/// A set of Marey lines that resembles the trip's movement on a Marey chart.
+pub type MareyLines = SmallVec<ThinVec<MareyPoint>, 2>;
 
-pub type BucketPoint = (TEstimate, EstimateEntry, u32, f32);
-pub type TripBucket = SmallVec<Vec<BucketPoint>, 1>;
+/// A normalized position on a Marey chart, stored as a 16.16 fixed-point coordinate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MareyCoord(pub u32);
+
+impl MareyCoord {
+    /// Number of fixed-point subdivisions of one route interval.
+    pub const SUBDIVISION_LEN: u32 = 1 << 16;
+
+    /// The coordinate of the start of `station`.
+    pub fn at_station(station: u32) -> Self {
+        Self(station * Self::SUBDIVISION_LEN)
+    }
+
+    /// The coordinate `progress` through `interval`. `progress` is clamped; `1.0` maps to the
+    /// start of the next interval.
+    pub fn within(interval: u32, progress: u16) -> Self {
+        Self(interval * Self::SUBDIVISION_LEN + progress as u32)
+    }
+
+    /// The station row of this coordinate for timetable purposes. Exact for station nodes, which
+    /// sit on interval boundaries.
+    pub fn station(self) -> u32 {
+        self.0 / Self::SUBDIVISION_LEN
+    }
+
+    /// Splits into `(interval, progress)` for height interpolation between station heights.
+    pub fn interval_and_fraction(self) -> (u32, f32) {
+        let interval = self.station();
+        let fraction =
+            (self.0 - interval * Self::SUBDIVISION_LEN) as f32 / Self::SUBDIVISION_LEN as f32;
+        (interval, fraction)
+    }
+}
 
 #[derive(Clone, Default, Debug, Serialize)]
 pub struct MareyCache {
-    pub map: TripKeyHashMap<TripBucket>,
+    pub map: TripKeyHashMap<MareyLines>,
+}
+
+/// The intervals that build up the route
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct RouteIntervals(EcoVec<RouteInterval>);
+
+impl std::ops::Deref for RouteIntervals {
+    type Target = EcoVec<RouteInterval>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 impl RouteIntervals {
-    /// Returns an iterator that outputs the progresses of all nodes in a station interval,
+    /// Create a new set of route intervals
+    pub fn new(eco_vec: EcoVec<RouteInterval>) -> Self {
+        Self(eco_vec)
+    }
+
+    /// Returns an iterator that outputs the coordinates of all nodes in a station interval,
     /// including the starting nodes of an interval.
     fn progresses<'a>(
         &'a self,
         world: &'a World,
-    ) -> impl Iterator<Item = impl Iterator<Item = (NodeKey, Option<f32>)> + 'a> + 'a {
-        let records = &self.0;
+    ) -> impl Iterator<Item = impl Iterator<Item = (NodeKey, Option<MareyCoord>)> + 'a> + 'a {
         // `array_windows` only walks pairs of stations, so the last station is never the `curr`
         // station of a segment and would otherwise be missing from the lookup. Append it to the
-        // final segment with a progress of 1.
-        let last_window = records.len().checked_sub(2);
-        records.array_windows().enumerate().map(move |(idx, [curr, next])| {
-            let next_stn_nodes = next.station_record.nodes(&world.stations);
-            let last_station_nodes = (last_window == Some(idx))
-                .then(|| next_stn_nodes.iter().map(|&node| (node, Some(1.0))));
-            curr.progresses(world, next_stn_nodes).chain(last_station_nodes.into_iter().flatten())
+        // final segment at the next station boundary.
+        let last_window = self.len().checked_sub(2);
+        self.array_windows().enumerate().map(move |(idx, [curr, next])| {
+            let idx = idx as u32;
+            let next_stn_nodes = next.source_station.nodes(&world.stations);
+            let last_station_nodes = (last_window == Some(idx as usize)).then(move || {
+                next_stn_nodes
+                    .iter()
+                    .map(move |&node| (node, Some(MareyCoord::at_station(idx + 1))))
+            });
+            curr.progresses(world, next_stn_nodes)
+                .map(move |(node, progress)| {
+                    (node, progress.map(|progress| MareyCoord::within(idx, progress)))
+                })
+                .chain(last_station_nodes.into_iter().flatten())
         })
     }
 
-    /// Prepare a lookup for the
-    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<(u32, f32), 1>> {
+    /// Prepare a lookup for the coordinates of every route node.
+    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<MareyCoord, 1>> {
         puffin::profile_function!();
-        self.progresses(world)
-            .enumerate()
-            .flat_map(|(idx, it)| {
-                it.filter_map(move |(key, progress)| Some((key, (idx as u32, progress?))))
-            })
-            .fold(NodeKeyHashMap::default(), |mut node_lookup, (key, progress)| {
-                let key_indices = node_lookup.entry(key).or_default();
-                key_indices.push(progress);
+        self.progresses(world).flatten().filter_map(|(key, coord)| Some((key, coord?))).fold(
+            NodeKeyHashMap::default(),
+            |mut node_lookup, (key, coord)| {
+                let coords = node_lookup.entry(key).or_default();
+                if !coords.contains(&coord) {
+                    coords.push(coord);
+                }
                 node_lookup
-            })
+            },
+        )
     }
 
     pub fn all_passing_trips(&self, world: &World) -> Vec<TripKey> {
         puffin::profile_function!();
         let mut trip_keys: Vec<TripKey> = self
-            .0
             .iter()
             .flat_map(|route_interval| {
                 iter::chain(
-                    route_interval.station_record.nodes(&world.stations),
+                    route_interval.source_station.nodes(&world.stations),
                     &route_interval.nodes,
                 )
             })
@@ -219,9 +276,9 @@ impl RouteIntervals {
     }
 
     /// Populates a single schedule into the Marey cache
-    pub fn populate_schedule(&self, world: &World, schedule: &TripSchedule) -> Option<TripBucket> {
+    pub fn populate_schedule(&self, world: &World, schedule: &TripSchedule) -> Option<MareyLines> {
         let node_lookup = self.prepare_lookup(world);
-        let mut bucket = TripBucket::new();
+        let mut bucket = MareyLines::new();
         prep_marey::make_trip_segments(&mut bucket, schedule, &world.graph, &node_lookup);
         Some(bucket)
     }
@@ -230,6 +287,6 @@ impl RouteIntervals {
         puffin::profile_function!();
         let mut marey_cache = MareyCache::default();
         self.populate_trips(world, &mut marey_cache, self.all_passing_trips(world).into_iter());
-        RouteTimetable::new(marey_cache, self.0.iter().map(|entry| &entry.station_record))
+        RouteTimetable::new(marey_cache, self.iter().map(|entry| &entry.source_station))
     }
 }

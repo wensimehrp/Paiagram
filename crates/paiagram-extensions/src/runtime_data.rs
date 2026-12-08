@@ -1,11 +1,10 @@
 use std::sync::mpsc;
 
 use paiagram_core::route::MareyCache;
-use paiagram_core::{Key, Wfc, World};
+use paiagram_core::{Key, World};
 use paiagram_selection::SelectedItems;
 use rquickjs::class::Trace;
 use rquickjs::{Ctx, JsLifetime, Object, Value};
-use serde::{Deserialize, Serialize};
 
 /// The side-effecting half of the extension API.
 #[derive(Trace, JsLifetime)]
@@ -47,26 +46,6 @@ impl paiagram_rw::ExportObject for JsDataExporter {
     fn write_to_vec(&mut self, mut buf: Vec<u8>) -> std::io::Result<Vec<u8>> {
         buf.extend_from_slice(self.content.as_bytes());
         Ok(buf)
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-struct JsWorldFieldContainer<D, C> {
-    data: D,
-    cache: C,
-}
-
-type JsWfc<D, C> = JsWorldFieldContainer<D, C>;
-
-impl<D, C> From<Wfc<D, C>> for JsWfc<D, C> {
-    fn from(Wfc { data, cache }: Wfc<D, C>) -> Self {
-        Self { data, cache }
-    }
-}
-
-impl<D, C> From<JsWfc<D, C>> for Wfc<D, C> {
-    fn from(JsWfc { data, cache }: JsWfc<D, C>) -> Self {
-        Self { data, cache }
     }
 }
 

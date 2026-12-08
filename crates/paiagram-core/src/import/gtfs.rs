@@ -133,7 +133,7 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .filter_map(|stop_time| {
                 let station_key = node_station.get(&stop_time.stop.id)?;
                 Some(RouteInterval {
-                    station_record: StationRecord::All(*station_key),
+                    source_station: StationRecord::All(*station_key),
                     milestone: None,
                     canvas_length: None,
                     nodes: EcoVec::new(),
@@ -147,7 +147,10 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .unwrap_or_else(|| route_id.clone());
         world.routes.insert(
             RouteKey::new(),
-            Wfc::new(Route { name: name.to_eco_string(), intervals: RouteIntervals(intervals) }),
+            Wfc::new(Route {
+                name: name.to_eco_string(),
+                intervals: RouteIntervals::new(intervals),
+            }),
         );
     }
 

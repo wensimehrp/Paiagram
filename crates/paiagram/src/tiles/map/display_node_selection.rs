@@ -17,8 +17,6 @@ pub(super) fn highlight_node_selection(
     world: &World,
 ) -> Option<Route> {
     let mut create_route = false;
-    // SAFETY: we use vec1
-    let &last = selected_nodes.last().unwrap();
     for (idx, node_key) in selected_nodes.iter().enumerate() {
         let Some(node) = world.graph.nodes().get(node_key) else {
             continue;
@@ -66,11 +64,11 @@ pub(super) fn highlight_node_selection(
     }
     create_route.then(|| Route {
         name: "New Route".into(),
-        intervals: RouteIntervals(
+        intervals: RouteIntervals::new(
             selected_nodes
                 .iter()
                 .map(|&key| RouteInterval {
-                    station_record: StationRecord::Some(eco_vec![key]),
+                    source_station: StationRecord::Some(eco_vec![key]),
                     milestone: None,
                     canvas_length: None,
                     nodes: eco_vec![],

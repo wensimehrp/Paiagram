@@ -4,7 +4,7 @@ use egui::style::WidgetVisuals;
 use egui::*;
 use either::Either;
 use itertools::{Itertools, chain};
-use paiagram_core::route::{BucketPoint, TripBucket};
+use paiagram_core::route::{MareyLines, MareyPoint};
 use paiagram_core::time::TDuration;
 use paiagram_core::trip::TravelMode::Flexible;
 use paiagram_core::trip::{EstimateEntry, TEntryId, TEstimate, TravelMode, TripSchedule};
@@ -25,7 +25,7 @@ pub fn show_focused_trip<'a>(
     tile: &mut super::MareyTile,
     station_heights: &[CanvasLength],
     painter: &mut Painter,
-    polylines: TripBucket,
+    polylines: MareyLines,
     trip_key: TripKey,
     estimate_base: Option<TEstimate>,
 ) -> Option<(TEntryId, TEstimate, Either<TDuration, TDuration>)> {
@@ -56,7 +56,7 @@ pub fn show_focused_trip<'a>(
 /// [`show_trip_handles`] can place its handles on top of the line.
 pub fn draw_polyline(
     navi: &MareyTileNavigation,
-    polyline: &[BucketPoint],
+    polyline: &[MareyPoint],
     station_heights: &[CanvasLength],
     painter: &mut Painter,
     stroke: Stroke,
@@ -64,12 +64,14 @@ pub fn draw_polyline(
     puffin::profile_scope!("trip line");
     let points: Vec<_> = polyline
         .iter()
-        .flat_map(|&(estimate, _entry, idx, progress)| {
+        .flat_map(|&(estimate, _entry, coord)| {
             let x1 = navi.logical_x_to_screen_x(estimate.arr.to_ticks());
             let x2 = navi.logical_x_to_screen_x(estimate.dep.to_ticks());
+            let (idx, progress) = coord.interval_and_fraction();
             let idx = idx as usize;
             let curr_y = navi.logical_y_to_screen_y(station_heights[idx]);
-            let next_y = navi.logical_y_to_screen_y(station_heights[idx + 1]);
+            let next_y =
+                station_heights.get(idx + 1).map_or(curr_y, |h| navi.logical_y_to_screen_y(*h));
             let y = lerp(curr_y..=next_y, progress);
             [Pos2::new(x1, y), Pos2::new(x2, y)]
         })
@@ -85,7 +87,7 @@ fn show_trip_handles(
     trip_schedule: &TripSchedule,
     tile: &super::MareyTile,
     source: &mut Source,
-    polyline: &[BucketPoint],
+    polyline: &[MareyPoint],
     points: &[Pos2],
     text_color: Color32,
     ui: &mut Ui,
@@ -112,10 +114,7 @@ fn show_trip_handles(
             if estimate_visual.arr == estimate_visual.dep {
                 let (arr_align, arr_direction) =
                     label_placement(pos_prev_dep, pos_curr_dep, pos_next_arr);
-                (
-                    (arr_align, arr_direction),
-                    (arr_align.flipped(), -arr_direction),
-                )
+                ((arr_align, arr_direction), (arr_align.flipped(), -arr_direction))
             } else {
                 let (dep_align, dep_direction) =
                     label_placement(pos_curr_arr, pos_curr_dep, pos_next_arr);
@@ -227,10 +226,9 @@ fn show_trip_handles(
                             Ok(world)
                         });
                     }
-                    let duration =
-                        trip_schedule.estimates(&source.graph, |estimates| {
-                            trip_schedule.dur_since_prev_stable(estimates, entry.id)
-                        });
+                    let duration = trip_schedule.estimates(&source.graph, |estimates| {
+                        trip_schedule.dur_since_prev_stable(estimates, entry.id)
+                    });
                     let btn = Button::new("For").right_text(
                         RichText::from(
                             duration.map_or("--:--:--".into(), |d| d.to_string_no_arrow()),

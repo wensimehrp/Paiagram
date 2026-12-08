@@ -5,7 +5,7 @@ use csv::Writer;
 use ecow::{EcoVec, eco_vec};
 use paiagram_rw::ExportObject;
 
-use crate::route::{MareyCache, StationRecord};
+use crate::route::{MareyCache, MareyPoint, StationRecord};
 use crate::trip::{EstimateEntry, TEstimate};
 use crate::{TripKey, World};
 
@@ -66,7 +66,7 @@ fn merge_candidates(
 
 fn merge_or_push_columns(
     mut columns: EcoVec<(TripKey, EcoVec<RouteTimetableEntry>)>,
-    new_column: &[(TEstimate, EstimateEntry, u32, f32)],
+    new_column: &[MareyPoint],
     trip_key: TripKey,
     reverse_station_order: bool,
     station_count: usize,
@@ -76,7 +76,7 @@ fn merge_or_push_columns(
     // stations that are skipped *before* the first active station. Upwards (inbound)
     // trips travel from the highest station index down, so those skipped stations are
     // the high-index ones, counted against the reversed station order.
-    let first_idx = new_column.first().unwrap().2 as usize;
+    let first_idx = new_column.first().unwrap().2.station() as usize;
     let start_idx = if reverse_station_order { station_count - 1 - first_idx } else { first_idx };
     let new_entries: EcoVec<RouteTimetableEntry> = new_column
         .iter()
