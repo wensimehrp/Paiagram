@@ -67,12 +67,7 @@ pub(super) fn highlight_node_selection(
         intervals: RouteIntervals::new(
             selected_nodes
                 .iter()
-                .map(|&key| RouteInterval {
-                    source_station: StationRecord::Some(eco_vec![key]),
-                    milestone: None,
-                    canvas_length: None,
-                    nodes: eco_vec![],
-                })
+                .map(|&key| RouteInterval::new(StationRecord::Some(eco_vec![key])))
                 .collect(),
         ),
     })

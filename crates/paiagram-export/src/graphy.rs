@@ -239,7 +239,7 @@ fn station_name(world: &World, record: &StationRecord) -> Option<String> {
 fn time_range(cache: &MareyCache) -> Option<(i64, i64)> {
     let mut min = i64::MAX;
     let mut max = i64::MIN;
-    for polylines in cache.map.values() {
+    for polylines in cache.values() {
         for polyline in polylines {
             for (estimate, _entry, _coord) in polyline {
                 let arr = estimate.arr.to_ticks().0;
@@ -316,7 +316,7 @@ fn draw_trips(
     to_x: impl Fn(i64) -> f32,
     to_y: impl Fn(f64) -> f32,
 ) {
-    for (trip_key, polylines) in &cache.map {
+    for (trip_key, polylines) in cache.iter() {
         let Some(trip) = world.trips.get(trip_key) else {
             continue;
         };

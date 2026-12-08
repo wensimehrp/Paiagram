@@ -57,7 +57,7 @@ impl MareyCallback {
         for idx in 0..100 {
             self.stations.push(gpu_trip::CanvasLength::new(idx as f32 * 10.0));
         }
-        for (trip_key, polylines) in &cache.map {
+        for (trip_key, polylines) in cache.iter() {
             let Some(trip) = world.trips.get(trip_key) else {
                 continue;
             };

@@ -95,7 +95,7 @@ impl JsRuntimeData {
                 &mut cache,
                 route.intervals.all_passing_trips(&self.world).into_iter(),
             );
-            for (trip_key, polylines) in &cache.map {
+            for (trip_key, polylines) in cache.iter() {
                 let value = rquickjs_serde::to_value(ctx.clone(), polylines)
                     .map_err(format_serde_err(Self::marey_cache))?;
                 caches.set(trip_key.to_bits().to_string(), value)?;

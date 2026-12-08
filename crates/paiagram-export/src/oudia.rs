@@ -38,11 +38,12 @@ fn make_root(
     route: &Wfc<paiagram_core::Route, RouteCache>,
 ) -> Root {
     let timetable = route.intervals.populate_route_timetable(world);
-    let mut stations: Vec<Station> = timetable
-        .station_records
-        .into_iter()
-        .map(|(stn, ..)| Station {
+    let mut stations: Vec<Station> = route
+        .intervals
+        .iter()
+        .map(|stn| Station {
             name: stn
+                .source_station
                 .station_key(world.graph.nodes())
                 .and_then(|key| world.stations.get(key))
                 .map_or(EcoString::new(), |stn| stn.name.clone()),
@@ -79,10 +80,10 @@ fn make_root(
     let diagram = Diagram {
         name: "Default Diagram".into(),
         trips: std::iter::chain(
-            timetable.inbound_columns.iter().map(|(key, entries)| {
+            timetable.inbound_cols.iter().map(|(key, entries)| {
                 make_trip(key, entries, Direction::Inbound, world, &service_classes)
             }),
-            timetable.outbound_columns.iter().map(|(key, entries)| {
+            timetable.outbound_cols.iter().map(|(key, entries)| {
                 make_trip(key, entries, Direction::Outbound, world, &service_classes)
             }),
         )
@@ -138,7 +139,7 @@ fn make_trip(
                     arrival_ops: Vec::new(),
                     departure_ops: Vec::new(),
                 },
-                RouteTimetableEntry::Active((time, entry)) => TimetableEntry {
+                RouteTimetableEntry::Active(time, entry) => TimetableEntry {
                     service_mode: match entry {
                         EstimateEntry::Derived(_) => ServiceMode::Pass,
                         EstimateEntry::Pinned(entry) if entry.dep.is_some() => ServiceMode::Stop,

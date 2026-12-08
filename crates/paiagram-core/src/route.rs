@@ -13,7 +13,7 @@ mod prep_marey;
 mod prep_route_timetable;
 
 pub use prep_route_timetable::{
-    RouteTimetable, RouteTimetableEntry, RouteTimetableExport, StationDisplayMode,
+    RouteTimetable, RouteTimetableEntry, RouteTimetableExport, TimetableFlags,
 };
 use thin_vec::ThinVec;
 
@@ -24,12 +24,12 @@ use crate::{
     TripKey, TripKeyHashMap, World,
 };
 
-/// What to account as a part of the station
+/// What to account as a part of the station.
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub enum StationRecord {
-    /// All platforms
+    /// All platforms and tracks.
     All(StationKey),
-    /// A subset of the platforms. All node keys MUST have the same parent
+    /// A subset of the platforms and tracks. All node keys MUST have the same parent.
     Some(EcoVec<NodeKey>),
 }
 
@@ -60,6 +60,10 @@ impl StationRecord {
 pub struct RouteInterval {
     /// The station record of the starting station.
     pub source_station: StationRecord,
+    /// How to display the station and the row on an outbound direction timetable.
+    pub outbound_mode: TimetableFlags,
+    /// How to display the station and the row on an inbound direction timetable.
+    pub inbound_mode: TimetableFlags,
     /// Optional milestone to be displayed on the starting station.
     pub milestone: Option<Distance>,
     /// The length of the interval on the canvas.
@@ -70,6 +74,17 @@ pub struct RouteInterval {
 }
 
 impl RouteInterval {
+    pub fn new(source_station: StationRecord) -> Self {
+        Self {
+            source_station,
+            outbound_mode: TimetableFlags::default(),
+            inbound_mode: TimetableFlags::default(),
+            milestone: None,
+            canvas_length: None,
+            nodes: EcoVec::new(),
+        }
+    }
+
     /// Generates the progresses of each node in the interval between the current station record and
     /// the next station record.
     fn progresses<'a>(
@@ -128,15 +143,17 @@ fn gen_progress(
         .map(|(_, distance)| distance)
         .min()?;
     let ratio = distance_to_source.0 as f64 / (distance_to_source + distance_to_target).0 as f64;
-    Some((ratio * u16::MAX as f64) as u16)
+    let ratio = (ratio * u16::MAX as f64) as u16;
+    Some(ratio.max(1)) // force intermediate nodes to have a progress of at least 1
 }
 
 /// A point on a Marey line.
 pub type MareyPoint = (TEstimate, EstimateEntry, MareyCoord);
 /// A set of Marey lines that resembles the trip's movement on a Marey chart.
-pub type MareyLines = SmallVec<ThinVec<MareyPoint>, 2>;
+pub type MareyLines = SmallVec<ThinVec<MareyPoint>, 3>;
 
 /// A normalized position on a Marey chart, stored as a 16.16 fixed-point coordinate.
+/// Intermediate nodes have a progress of at least 1. Start station nodes' progress is always 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct MareyCoord(pub u32);
@@ -162,6 +179,11 @@ impl MareyCoord {
         self.0 / Self::SUBDIVISION_LEN
     }
 
+    /// Checks if the progress is exactly on the station boundary
+    pub fn is_at_boundary(self) -> bool {
+        (self.0 % Self::SUBDIVISION_LEN) == 0
+    }
+
     /// Splits into `(interval, progress)` for height interpolation between station heights.
     pub fn interval_and_fraction(self) -> (u32, f32) {
         let interval = self.station();
@@ -172,13 +194,30 @@ impl MareyCoord {
 }
 
 #[derive(Clone, Default, Debug, Serialize)]
-pub struct MareyCache {
-    pub map: TripKeyHashMap<MareyLines>,
+pub struct MareyCache(TripKeyHashMap<MareyLines>);
+
+impl std::ops::DerefMut for MareyCache {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl std::ops::Deref for MareyCache {
+    type Target = TripKeyHashMap<MareyLines>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 /// The intervals that build up the route
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct RouteIntervals(EcoVec<RouteInterval>);
+
+impl std::ops::DerefMut for RouteIntervals {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
 
 impl std::ops::Deref for RouteIntervals {
     type Target = EcoVec<RouteInterval>;
@@ -267,10 +306,10 @@ impl RouteIntervals {
             let Some(trip) = world.trips.get(&trip_key) else {
                 continue;
             };
-            let mut bucket = cache.map.remove(&trip_key).unwrap_or_default();
+            let mut bucket = cache.remove(&trip_key).unwrap_or_default();
             prep_marey::make_trip_segments(&mut bucket, &trip.schedule, &world.graph, &node_lookup);
             if !bucket.is_empty() {
-                cache.map.insert(trip_key, bucket);
+                cache.insert(trip_key, bucket);
             }
         }
     }
@@ -287,6 +326,6 @@ impl RouteIntervals {
         puffin::profile_function!();
         let mut marey_cache = MareyCache::default();
         self.populate_trips(world, &mut marey_cache, self.all_passing_trips(world).into_iter());
-        RouteTimetable::new(marey_cache, self.iter().map(|entry| &entry.source_station))
+        RouteTimetable::new(marey_cache, self)
     }
 }

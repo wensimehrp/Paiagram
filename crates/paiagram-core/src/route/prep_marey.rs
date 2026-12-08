@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use smallvec::SmallVec;
 use thin_vec::thin_vec;
 
@@ -53,8 +54,8 @@ fn _make_trip_segments<'a>(
 
     for &curr_coord in curr_coords {
         if let Some(pos) = all_edges.active.iter().position(|edge| {
-            // SAFETY: edge contains at least 1 element as it is from the later
-            // new_active.push(vec![..]);
+            // SAFETY: edge contains at least 1 element
+            // as it is from the later new_active.push(vec![..]);
             let (_, _, prev_coord) = edge.last().unwrap();
             prev_coord.station().abs_diff(curr_coord.station()) <= 1
         }) {

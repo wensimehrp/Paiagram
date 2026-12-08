@@ -574,7 +574,6 @@ fn select_trip_from_pos(
     };
 
     tile.cache
-        .map
         .iter()
         .flat_map(|(k, v)| v.iter().map(move |l| (k, l)))
         .flat_map(|(k, l)| l.array_windows().map(move |w| (k, w)))

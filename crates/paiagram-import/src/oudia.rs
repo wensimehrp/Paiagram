@@ -51,13 +51,9 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
             intervals: RouteIntervals::new(
                 stations
                     .iter()
-                    .map(|stn| RouteInterval {
-                        source_station: StationRecord::All(
-                            station_lookup.get(stn.name.as_str()).unwrap().1,
-                        ),
-                        milestone: None,
-                        canvas_length: None,
-                        nodes: EcoVec::new(),
+                    .map(|stn| {
+                        let key = station_lookup.get(stn.name.as_str()).unwrap().1;
+                        RouteInterval::new(StationRecord::All(key))
                     })
                     .collect(),
             ),

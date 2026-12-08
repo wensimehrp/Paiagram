@@ -163,11 +163,10 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
             let stn_info = PaiagramStation { name: station_name.clone(), pos: Coord::ZERO };
             let node_key = NodeKey::new();
             let node_info = Node { name: station_name, parent: stn_key, pos: Coord::ZERO };
-            route_intervals.push(RouteInterval {
-                source_station: StationRecord::All(stn_key),
-                milestone: Some(Distance::from_km(station.distance_km)),
-                canvas_length: None,
-                nodes: EcoVec::new(),
+            route_intervals.push({
+                let mut interval = RouteInterval::new(StationRecord::All(stn_key));
+                interval.milestone = Some(Distance::from_km(station.distance_km));
+                interval
             });
             world.stations.insert(stn_key, Wfc::new(stn_info));
             world.graph.insert_node(node_key, node_info);

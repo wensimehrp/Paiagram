@@ -6,16 +6,13 @@ use egui::scroll_area::{ScrollAreaOutput, ScrollBarVisibility};
 use egui::*;
 use either::Either;
 use itertools::{Itertools, chain, izip};
-use paiagram_core::route::{
-    RouteTimetable, RouteTimetableEntry, RouteTimetableExport, StationDisplayMode, StationRecord,
-};
+use paiagram_core::route::{RouteTimetable, RouteTimetableEntry, StationRecord, TimetableFlags};
 use paiagram_core::{RouteKey, TripKey};
-use paiagram_rw::ExportObject;
 use serde::{Deserialize, Serialize};
 
+use crate::App;
 use crate::font::{TIMETABLTE_TEXT_STYLE, timetable_font_family};
 use crate::tiles::trip::TripTile;
-use crate::{App, UiCommand};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct RouteTimetableTile {
@@ -55,16 +52,18 @@ impl super::Tile for RouteTimetableTile {
             return;
         };
 
+        let mut new_intervals = route.intervals.clone();
+
         ui.horizontal(|ui| {
             puffin::profile_scope!("timetable_toolbar");
             if ui.button("refresh cache").clicked() {
                 self.cache = route.intervals.populate_route_timetable(&app);
             }
-            if ui.button("Export .csv").clicked() {
-                puffin::profile_scope!("export_csv");
-                RouteTimetableExport(self.cache.clone(), app.world().clone())
-                    .write_via_interface(app.file_write_tx.clone());
-            }
+            // if ui.button("Export .csv").clicked() {
+            //     puffin::profile_scope!("export_csv");
+            //     RouteTimetableExport(self.cache.clone(), app.world().clone())
+            //         .write_via_interface(app.file_write_tx.clone());
+            // }
             ui.checkbox(&mut self.show_estimates, "Show estimates");
             ui.checkbox(&mut self.show_inbound, "Show Inbound");
         });
@@ -81,13 +80,15 @@ impl super::Tile for RouteTimetableTile {
         let (station_records, columns) = if self.show_inbound {
             // Inbound (upward) trips are stored in travel order, i.e. highest station
             // index first, so the station list is reversed to match.
-            let records = self.cache.station_records.make_mut().iter_mut().rev();
-            let iter = records.map(|(stn, inbound_mode, _)| (&*stn, inbound_mode));
-            (Either::Left(iter), self.cache.inbound_columns.as_slice())
+            let records = new_intervals.make_mut().iter_mut().rev();
+            let iter =
+                records.map(|interval| (&interval.source_station, &mut interval.inbound_mode));
+            (Either::Left(iter), self.cache.inbound_cols.as_slice())
         } else {
-            let records = self.cache.station_records.make_mut().iter_mut();
-            let iter = records.map(|(stn, _, outbound_mode)| (&*stn, outbound_mode));
-            (Either::Right(iter), self.cache.outbound_columns.as_slice())
+            let records = new_intervals.make_mut().iter_mut();
+            let iter =
+                records.map(|interval| (&interval.source_station, &mut interval.outbound_mode));
+            (Either::Right(iter), self.cache.outbound_cols.as_slice())
         };
 
         Panel::left("left panel")
@@ -105,10 +106,17 @@ impl super::Tile for RouteTimetableTile {
         });
 
         let station_records = if self.show_inbound {
-            let iter = self.cache.station_records.iter().rev().map(|(r, mode, _)| (r, mode));
+            let iter = route
+                .intervals
+                .iter()
+                .rev()
+                .map(|interval| (&interval.source_station, &interval.inbound_mode));
             Either::Left(iter)
         } else {
-            let iter = self.cache.station_records.iter().map(|(r, _, mode)| (r, mode));
+            let iter = route
+                .intervals
+                .iter()
+                .map(|interval| (&interval.source_station, &interval.outbound_mode));
             Either::Right(iter)
         };
 
@@ -141,6 +149,14 @@ impl super::Tile for RouteTimetableTile {
                 );
             }
         });
+
+        if new_intervals != route.intervals {
+            let _ = app.mutate(|mut world| {
+                let route = world.routes.get_mut(&self.route_key).ok_or("??")?;
+                route.intervals = new_intervals;
+                Ok(world)
+            });
+        }
     }
 }
 
@@ -149,7 +165,7 @@ fn show_station_header<'a, 'world>(
     app: &'world crate::App,
     ui: &mut Ui,
     cell_size: Vec2,
-    station_records: impl Iterator<Item = (&'a StationRecord, &'a mut StationDisplayMode)>,
+    station_records: impl Iterator<Item = (&'a StationRecord, &'a mut TimetableFlags)>,
     scroll: Vec2,
 ) -> Vec2 {
     puffin::profile_function!();
@@ -171,9 +187,9 @@ fn show_station_header<'a, 'world>(
                     display_mode
                         .iter()
                         .map(|mode| match mode {
-                            StationDisplayMode::ARRIVAL => Atom::from("Ar."),
-                            StationDisplayMode::TRACK => Atom::from("Tr."),
-                            StationDisplayMode::DEPARTURE => Atom::from("De."),
+                            TimetableFlags::ARRIVAL => Atom::from("Ar."),
+                            TimetableFlags::TRACK => Atom::from("Tr."),
+                            TimetableFlags::DEPARTURE => Atom::from("De."),
                             _ => Atom::from("??"),
                         })
                         .map(|atm| {
@@ -195,7 +211,7 @@ fn show_station_header<'a, 'world>(
                 Tooltip::for_enabled(&button).show(|ui| ui.label(station_name));
                 Popup::menu(&button).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(
                     |ui| {
-                        let mut disp_bigflag = |flag: StationDisplayMode, atoms: &str| {
+                        let mut disp_bigflag = |flag: TimetableFlags, atoms: &str| {
                             let mut flag_bool = display_mode.contains(flag);
                             // disallow removing if it is the only activated flag
                             ui.add_enabled(
@@ -204,9 +220,9 @@ fn show_station_header<'a, 'world>(
                             );
                             display_mode.set(flag, flag_bool);
                         };
-                        disp_bigflag(StationDisplayMode::ARRIVAL, "Arrival");
-                        disp_bigflag(StationDisplayMode::TRACK, "Track");
-                        disp_bigflag(StationDisplayMode::DEPARTURE, "Departure");
+                        disp_bigflag(TimetableFlags::ARRIVAL, "Arrival");
+                        disp_bigflag(TimetableFlags::TRACK, "Track");
+                        disp_bigflag(TimetableFlags::DEPARTURE, "Departure");
                     },
                 );
             }
@@ -283,7 +299,7 @@ fn show_grid<'a>(
     app: &crate::App,
     ui: &mut Ui,
     cell_size: Vec2,
-    station_records: impl Iterator<Item = (&'a StationRecord, &'a StationDisplayMode)> + Clone,
+    station_records: impl Iterator<Item = (&'a StationRecord, &'a TimetableFlags)> + Clone,
     columns: &[(TripKey, EcoVec<RouteTimetableEntry>)],
     scroll: Vec2,
 ) -> (Vec2, Option<(Pos2, &'a StationRecord)>) {
@@ -316,7 +332,7 @@ fn show_grid<'a>(
                 .tuple_windows()
                 .enumerate()
                 .filter_map(|(idx, (prev, curr))| {
-                    use StationDisplayMode as Sdm;
+                    use TimetableFlags as Sdm;
                     match [prev, curr] {
                         [Sdm::ARRIVAL, Sdm::ARRIVAL] => false,
                         [Sdm::ARRIVAL, Sdm::TRACK] => true,
@@ -348,8 +364,8 @@ fn show_grid<'a>(
                     display_mode.iter().map(move |disp_mode| (station_record, disp_mode, entry))
                 })
                 .scan(None, |disp_progress, (station_record, disp_mode, entry)| {
-                    let ret = if disp_mode == StationDisplayMode::TRACK
-                        && let Either::Left(RouteTimetableEntry::Active((_, entry))) = entry
+                    let ret = if disp_mode == TimetableFlags::TRACK
+                        && let Either::Left(RouteTimetableEntry::Active(_, entry)) = entry
                     {
                         let track_name = app
                             .graph
@@ -359,9 +375,9 @@ fn show_grid<'a>(
                         Atom::from(track_name).atom_shrink(true)
                     } else {
                         let text_to_display = match entry {
-                            Either::Left(RouteTimetableEntry::Active((es, entry))) => {
+                            Either::Left(RouteTimetableEntry::Active(es, entry)) => {
                                 *disp_progress = Some(true);
-                                match [show_estimates, disp_mode == StationDisplayMode::ARRIVAL] {
+                                match [show_estimates, disp_mode == TimetableFlags::ARRIVAL] {
                                     [true, true] => es.arr.to_oud2_string(false),
                                     [true, false] => es.dep.to_oud2_string(false),
                                     [false, true] => entry.to_oud2_string_arr(false),

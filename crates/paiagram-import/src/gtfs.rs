@@ -129,13 +129,9 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .stop_times
             .iter()
             .filter_map(|stop_time| {
-                let station_key = node_station.get(&stop_time.stop.id)?;
-                Some(RouteInterval {
-                    source_station: StationRecord::All(*station_key),
-                    milestone: None,
-                    canvas_length: None,
-                    nodes: EcoVec::new(),
-                })
+                node_station
+                    .get(&stop_time.stop.id)
+                    .map(|key| RouteInterval::new(StationRecord::All(*key)))
             })
             .collect::<EcoVec<_>>();
         let name = route
