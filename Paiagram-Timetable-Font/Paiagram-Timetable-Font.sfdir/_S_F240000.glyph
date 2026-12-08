@@ -1,0 +1,20 @@
+StartChar: SF240000
+Encoding: 9553 9553 257
+Width: 1000
+VWidth: 1000
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+657 976 m 1
+ 581 976 l 1
+ 581 -132 l 1
+ 657 -132 l 1
+ 657 976 l 1
+419 -132 m 1
+ 419 976 l 1
+ 343 976 l 1
+ 343 -132 l 1
+ 419 -132 l 1
+EndSplineSet
+EndChar

@@ -2,17 +2,17 @@ StartChar: uni21C2
 Encoding: 8642 8642 256
 Width: 1400
 VWidth: 1000
-Flags: HWO
+Flags: HW
 LayerCount: 2
 Fore
 SplineSet
-1267 466 m 1
- 1215 522 l 1
- 743 27 l 1
- 743 984 l 5
- 657 984 l 5
- 657 -64 l 1
- 763 -64 l 1
- 1267 466 l 1
+1249 460 m 5
+ 1203.26464844 503.161132812 l 5
+ 735 27 l 5
+ 735 984 l 5
+ 665 984 l 5
+ 665 -64 l 5
+ 745 -64 l 5
+ 1249 460 l 5
 EndSplineSet
 EndChar

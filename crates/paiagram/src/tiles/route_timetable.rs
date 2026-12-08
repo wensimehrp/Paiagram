@@ -211,10 +211,7 @@ fn show_station_header<'a, 'world>(
                 );
             }
         });
-    Vec2 {
-        x: scroll.x,
-        y: scroll_area.state.clamped_offset().y,
-    }
+    Vec2 { x: scroll.x, y: scroll_area.state.clamped_offset().y }
 }
 
 /// Top panel: trip names, following the grid's horizontal scroll.
@@ -258,21 +255,12 @@ fn show_trip_header(
                 ui.visuals_mut().widgets.active.weak_bg_fill = fill.gamma_multiply(0.25);
                 ui.spacing_mut().button_padding = Vec2::ZERO;
                 // ui.visuals_mut().widgets.inactive.bg_stroke;
-                ui.visuals_mut().widgets.hovered.bg_stroke = Stroke {
-                    width: 1.0,
-                    color: fill,
-                };
-                ui.visuals_mut().widgets.active.bg_stroke = Stroke {
-                    width: 1.0,
-                    color: fill.gamma_multiply(0.5),
-                };
+                ui.visuals_mut().widgets.hovered.bg_stroke = Stroke { width: 1.0, color: fill };
+                ui.visuals_mut().widgets.active.bg_stroke =
+                    Stroke { width: 1.0, color: fill.gamma_multiply(0.5) };
                 let button =
                     Button::new(RichText::new(name).family(timetable_font_family()).color(
-                        if fill.intensity() > 0.5 {
-                            Color32::BLACK
-                        } else {
-                            Color32::WHITE
-                        },
+                        if fill.intensity() > 0.5 { Color32::BLACK } else { Color32::WHITE },
                     ))
                     .truncate();
 
@@ -286,10 +274,7 @@ fn show_trip_header(
             }
         },
     );
-    Vec2 {
-        x: scroll_area.state.clamped_offset().x,
-        y: scroll.y,
-    }
+    Vec2 { x: scroll_area.state.clamped_offset().x, y: scroll.y }
 }
 
 /// Center panel: the timetable grid itself.
@@ -389,7 +374,7 @@ fn show_grid<'a>(
                             }
                             Either::Left(RouteTimetableEntry::NotInOperation) | _ => {
                                 if *disp_progress == Some(true) {
-                                    "||".into()
+                                    "║".into()
                                 } else {
                                     "..".into()
                                 }
@@ -452,16 +437,8 @@ fn show_grid_viewport<R>(
 
         let origin = ui.max_rect().min;
         let rect = Rect::from_min_max(
-            origin
-                + vec2(
-                    col_range.start as f32 * col_pitch,
-                    row_range.start as f32 * row_pitch,
-                ),
-            origin
-                + vec2(
-                    col_range.end as f32 * col_pitch,
-                    row_range.end as f32 * row_pitch,
-                ),
+            origin + vec2(col_range.start as f32 * col_pitch, row_range.start as f32 * row_pitch),
+            origin + vec2(col_range.end as f32 * col_pitch, row_range.end as f32 * row_pitch),
         );
 
         ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {

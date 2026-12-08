@@ -52,7 +52,7 @@
               typst
               trunk
               imagemagick
-              fontforge
+              fontforge-gtk
             ]
             ++ runtimeLibs
             ++ [
