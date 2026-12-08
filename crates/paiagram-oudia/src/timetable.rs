@@ -163,9 +163,16 @@ fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, ParseIrEr
         .collect::<Result<Vec<_>, _>>()
         .map_err(ParseIrErrorKind::from)?;
     let mut operations = ast.iter().filter_map(Ast::pair).filter_map(|(k, span, v)| {
-        k.strip_prefix("Operation").zip(Some(span)).zip((!v.is_empty()).then_some(v))
+        if let Some(rest) = k.strip_prefix("Operation")
+            && !v.is_empty()
+            && !rest.starts_with("Number")
+        {
+            Some((rest, span, v))
+        } else {
+            None
+        }
     });
-    operations.try_fold(times, |mut times, ((hierarchy, line_span), data)| {
+    operations.try_fold(times, |mut times, (hierarchy, line_span, data)| {
         use ParseTimetableEntryError::InvalidOperationIndex as Ioi;
         let mut hierarchy = make_hierarchy(hierarchy);
         let result: Result<_, ParseTimetableEntryError> = (|| {
