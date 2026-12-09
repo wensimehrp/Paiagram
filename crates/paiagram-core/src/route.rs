@@ -11,8 +11,10 @@ use smallvec::SmallVec;
 
 mod prep_marey;
 mod prep_route_timetable;
+mod sort_route_timetable;
 
 pub use prep_route_timetable::{RouteTimetable, RouteTimetableEntry, TimetableFlags};
+pub use sort_route_timetable::{SortMethod, SortPosition};
 use thin_vec::ThinVec;
 
 use crate::graph::Graph;

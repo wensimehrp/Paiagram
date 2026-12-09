@@ -6,7 +6,9 @@ use egui::scroll_area::{ScrollAreaOutput, ScrollBarVisibility};
 use egui::*;
 use either::Either;
 use itertools::{Itertools, chain, izip};
-use paiagram_core::route::{RouteTimetable, RouteTimetableEntry, StationRecord, TimetableFlags};
+use paiagram_core::route::{
+    RouteTimetable, RouteTimetableEntry, SortMethod, SortPosition, StationRecord, TimetableFlags,
+};
 use paiagram_core::{RouteKey, TripKey};
 use paiagram_export::ExportRouteTimetable;
 use paiagram_rw::ExportObject;
@@ -68,6 +70,12 @@ impl super::Tile for RouteTimetableTile {
                     is_outbound: !self.show_inbound,
                 }
                 .write_via_interface(app.file_write_tx.clone());
+            }
+            if ui.button("Sort").clicked() {
+                self.cache.sort(&[
+                    SortMethod::FirstStationRow(SortPosition::SmallerFirst),
+                    SortMethod::EarliestDepartureTime(SortPosition::SmallerFirst),
+                ]);
             }
             ui.checkbox(&mut self.show_estimates, "Show estimates");
             ui.checkbox(&mut self.show_inbound, "Show Inbound");

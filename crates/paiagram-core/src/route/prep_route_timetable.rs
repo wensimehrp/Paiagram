@@ -3,7 +3,8 @@ use ecow::{EcoVec, eco_vec};
 use serde::{Deserialize, Serialize};
 
 use crate::TripKey;
-use crate::route::{MareyCache, MareyPoint, RouteIntervals};
+use crate::route::sort_route_timetable::sort_timetable_columns;
+use crate::route::{MareyCache, MareyPoint, RouteIntervals, SortMethod};
 use crate::trip::{EstimateEntry, TEstimate};
 
 /// An entry in the timetable grid
@@ -66,6 +67,10 @@ impl RouteTimetable {
                     }),
             }
         })
+    }
+    pub fn sort(&mut self, methods: &[SortMethod]) {
+        sort_timetable_columns(self.inbound_cols.make_mut(), methods);
+        sort_timetable_columns(self.outbound_cols.make_mut(), methods);
     }
 }
 
