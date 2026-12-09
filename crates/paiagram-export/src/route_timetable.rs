@@ -29,6 +29,7 @@ impl ExportObject for ExportRouteTimetable {
             route.intervals.populate_route_timetable(world);
         let mut writer = Writer::from_writer(&mut buf);
         let mut time_buf = String::with_capacity(8);
+        let row_length = route.intervals.len();
 
         writer.write_field("Trips")?;
         let cols;
@@ -42,10 +43,10 @@ impl ExportObject for ExportRouteTimetable {
 
         for (trip, entries) in cols {
             writer.write_field(world.trips.get(&trip).map_or("Unknown", |trip| &trip.name))?;
-            for entry in entries {
+            for entry in entries.iter().map(Some).chain(std::iter::repeat(None)).take(row_length) {
                 let cell = match entry {
-                    RouteTimetableEntry::NotInOperation => "",
-                    RouteTimetableEntry::Active(estimate, _) => {
+                    None | Some(RouteTimetableEntry::NotInOperation) => "",
+                    Some(RouteTimetableEntry::Active(estimate, _)) => {
                         time_buf.clear();
                         write!(time_buf, "{}", estimate.dep).map_err(io::Error::other)?;
                         &time_buf
