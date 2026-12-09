@@ -12,9 +12,7 @@ use smallvec::SmallVec;
 mod prep_marey;
 mod prep_route_timetable;
 
-pub use prep_route_timetable::{
-    RouteTimetable, RouteTimetableEntry, RouteTimetableExport, TimetableFlags,
-};
+pub use prep_route_timetable::{RouteTimetable, RouteTimetableEntry, TimetableFlags};
 use thin_vec::ThinVec;
 
 use crate::graph::Graph;

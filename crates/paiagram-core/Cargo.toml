@@ -16,7 +16,6 @@ arc-swap.workspace = true
 bitflags.workspace = true
 cbor4ii.workspace = true
 coordtransform.workspace = true
-csv.workspace = true
 derive_more.workspace = true
 ecow = { workspace = true, features = ["serde"] }
 egui.workspace = true

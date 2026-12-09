@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 use ecow::{EcoVec, eco_vec};
-use paiagram_rw::ExportObject;
 use serde::{Deserialize, Serialize};
 
+use crate::TripKey;
 use crate::route::{MareyCache, MareyPoint, RouteIntervals};
 use crate::trip::{EstimateEntry, TEstimate};
-use crate::{TripKey, World};
 
 /// An entry in the timetable grid
 #[derive(Clone, Copy)]
@@ -116,19 +115,4 @@ fn merge_or_push_columns(
         *cell = RouteTimetableEntry::Active(estimate, estimate_entry)
     }
     columns
-}
-
-/// How to export the route timetable
-pub struct RouteTimetableExport(pub RouteIntervals, pub RouteTimetable, pub World);
-
-impl ExportObject for RouteTimetableExport {
-    fn extension(&self) -> &str {
-        "csv"
-    }
-    fn default_filename(&self) -> &str {
-        "exported"
-    }
-    fn write_to_vec(&mut self, mut _buf: Vec<u8>) -> std::io::Result<Vec<u8>> {
-        unimplemented!("I will finish this...")
-    }
 }

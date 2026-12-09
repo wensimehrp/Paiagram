@@ -4581,7 +4581,6 @@ dependencies = [
  "bitflags 2.13.2",
  "cbor4ii",
  "coordtransform",
- "csv",
  "derive_more",
  "ecow",
  "egui",

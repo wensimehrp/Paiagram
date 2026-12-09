@@ -8,6 +8,8 @@ use either::Either;
 use itertools::{Itertools, chain, izip};
 use paiagram_core::route::{RouteTimetable, RouteTimetableEntry, StationRecord, TimetableFlags};
 use paiagram_core::{RouteKey, TripKey};
+use paiagram_export::ExportRouteTimetable;
+use paiagram_rw::ExportObject;
 use serde::{Deserialize, Serialize};
 
 use crate::App;
@@ -59,11 +61,14 @@ impl super::Tile for RouteTimetableTile {
             if ui.button("refresh cache").clicked() {
                 self.cache = route.intervals.populate_route_timetable(&app);
             }
-            // if ui.button("Export .csv").clicked() {
-            //     puffin::profile_scope!("export_csv");
-            //     RouteTimetableExport(self.cache.clone(), app.world().clone())
-            //         .write_via_interface(app.file_write_tx.clone());
-            // }
+            if ui.button("Export .csv").clicked() {
+                ExportRouteTimetable {
+                    route_key: self.route_key,
+                    world: app.world().clone(),
+                    is_outbound: !self.show_inbound,
+                }
+                .write_via_interface(app.file_write_tx.clone());
+            }
             ui.checkbox(&mut self.show_estimates, "Show estimates");
             ui.checkbox(&mut self.show_inbound, "Show Inbound");
         });
