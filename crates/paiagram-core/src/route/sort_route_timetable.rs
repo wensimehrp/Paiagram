@@ -54,7 +54,7 @@ impl SortMethod {
                         Active(estimate, _) => Some(estimate.dep),
                     })
                 };
-                let ord = Ord::cmp(&dep(a), &dep(a));
+                let ord = Ord::cmp(&dep(a), &dep(b));
                 if matches!(position, SortPosition::SmallerFirst) { ord } else { ord.reverse() }
             }
             &Self::DepartureTimeAtAnchor(idx, position) => {
