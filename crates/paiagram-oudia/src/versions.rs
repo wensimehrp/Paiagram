@@ -34,7 +34,7 @@
 //!   like a [`u32`]. If `T` is a [`String`], the field will behave like a [`String`].
 //! - `SinceVersion` shows the version the field was introduced.
 //! - `UntilVersion` shows the last version the field was available. In many cases, `UntilVersion`
-//!   will be `Latest`, which means it is available until the current latest version.
+//!   will be [`Latest`], which means it is available until the current latest version.
 //!
 //! The version token information is completely erased at _runtime_, and only serves as a compile
 //! time proof. It doesn't slow down your code, which is a nice property to have. If you try to
@@ -51,7 +51,7 @@
 //! `T` into [`Field<T, Since, Until>`] without you explicitly telling the compiler to cast the
 //! value. _Extracting_ values also require using the [`Field::into_inner`] method.
 //!
-//! If you ever only want to read from a file and get its content regardless of the version, you
+//! If you only ever want to read from a file and get its content regardless of the version, you
 //! can use the `into_latest` method on each IR struct to force convert the IR into the latest
 //! version. However, when you serialize your contents, **ALWAYS LOCK TO A SPECIFIC VERSION!**
 
@@ -83,9 +83,9 @@ pub const fn version_cmp<A: Version, B: Version>() -> Ordering {
 macro_rules! mk_versions {
     {
         @collect[$($EachVersion:ident)*]
-        $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $link:literal;
+        $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $date:literal => $link:literal;
     } => { // base case
-        mk_versions!(@emit $num => $Version => $Abbrv => $s => $link);
+        mk_versions!(@emit $num => $Version => $Abbrv => $s => $date => $link);
         pub type Latest = $Version;
         #[derive(PartialEq, Eq, PartialOrd, Ord)]
         pub enum OuDiaVersion {
@@ -107,18 +107,19 @@ macro_rules! mk_versions {
     };
     { // there's more...
         @collect[$($EachVersion:ident)*]
-        $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $link:literal;
+        $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $date:literal => $link:literal;
         $($rest:tt)+
     } => {
-        mk_versions!(@emit $num => $Version => $Abbrv => $s => $link);
+        mk_versions!(@emit $num => $Version => $Abbrv => $s => $date => $link);
         mk_versions! {
             @collect[$($EachVersion)* $Version]
             ($num + 1) => $($rest)*
         }
     };
-    (@emit $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $link:literal) => {
+    (@emit $num:expr => $Version:ident => $Abbrv:ident => $s:literal => $date:literal => $link:literal) => {
         #[doc = concat!(
             "Token for save format [`", $s, "`](", $link, ").",
+            " (Released ", $date, ")",
         )]
         #[derive(PartialEq, Eq, PartialOrd, Ord)]
         pub struct $Version;
@@ -148,28 +149,31 @@ macro_rules! mk_versions {
 
 mk_versions! {
     @collect [] 0 =>
-    OuDia1_00       => O100 => "OuDia.1.00"       => "https://example.com";
-    OuDia1_01       => O101 => "OuDia.1.01"       => "https://example.com";
-    OuDia1_02       => O102 => "OuDia.1.02"       => "https://example.com";
-    OuDiaSecond1_00 => S100 => "OuDiaSecond.1.00" => "https://example.com";
-    OuDiaSecond1_01 => S101 => "OuDiaSecond.1.01" => "https://example.com";
-    OuDiaSecond1_02 => S102 => "OuDiaSecond.1.02" => "https://example.com";
-    OuDiaSecond1_03 => S103 => "OuDiaSecond.1.03" => "https://example.com";
-    OuDiaSecond1_04 => S104 => "OuDiaSecond.1.04" => "https://example.com";
-    OuDiaSecond1_05 => S105 => "OuDiaSecond.1.05" => "https://example.com";
-    OuDiaSecond1_06 => S106 => "OuDiaSecond.1.06" => "https://example.com";
-    OuDiaSecond1_07 => S107 => "OuDiaSecond.1.07" => "https://example.com";
-    OuDiaSecond1_08 => S108 => "OuDiaSecond.1.08" => "https://example.com";
-    OuDiaSecond1_09 => S109 => "OuDiaSecond.1.09" => "https://example.com";
-    OuDiaSecond1_10 => S110 => "OuDiaSecond.1.10" => "https://example.com";
-    OuDiaSecond1_11 => S111 => "OuDiaSecond.1.11" => "https://example.com";
-    OuDiaSecond1_12 => S112 => "OuDiaSecond.1.12" => "https://example.com";
-    OuDiaSecond1_13 => S113 => "OuDiaSecond.1.13" => "https://example.com";
-    OuDiaSecond1_14 => S114 => "OuDiaSecond.1.14" => "https://example.com";
-    OuDiaSecond1_15 => S115 => "OuDiaSecond.1.15" => "https://example.com";
-    OuDiaSecond1_16 => S116 => "OuDiaSecond.1.16" => "https://example.com";
-    OuDiaSecond1_17 => S117 => "OuDiaSecond.1.17" => "https://example.com";
-    OuDiaSecond1_18 => S118 => "OuDiaSecond.1.18" => "https://example.com";
+    OuDia1_00       => O100 => "OuDia.1.00"       => "2009-07-12" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
+    OuDia1_01       => O101 => "OuDia.1.01"       => "2010-09-26" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
+    OuDia1_02       => O102 => "OuDia.1.02"       => "2012-07-22" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
+    OuDiaSecond1_00 => S100 => "OuDiaSecond.1.00" => "2017-04-21" => "https://oudiasecond.seesaa.net/article/449202707.html";
+    OuDiaSecond1_01 => S101 => "OuDiaSecond.1.01" => "2017-10-12" => "https://oudiasecond.seesaa.net/article/454124419.html";
+    // No dedicated 1.02 article; link the article that starts at 1.02.
+    OuDiaSecond1_02 => S102 => "OuDiaSecond.1.02" => "2018-02-28" => "https://oudiasecond.seesaa.net/article/457223251.html";
+    OuDiaSecond1_03 => S103 => "OuDiaSecond.1.03" => "2018-02-28" => "https://oudiasecond.seesaa.net/article/457223251.html";
+    OuDiaSecond1_04 => S104 => "OuDiaSecond.1.04" => "2018-05-14" => "https://oudiasecond.seesaa.net/article/459366976.html";
+    OuDiaSecond1_05 => S105 => "OuDiaSecond.1.05" => "2018-10-14" => "https://oudiasecond.seesaa.net/article/462179039.html";
+    // No dedicated 1.06 article; released format jumps from 1.05 to 1.07.
+    OuDiaSecond1_06 => S106 => "OuDiaSecond.1.06" => "2019-07-11" => "https://oudiasecond.seesaa.net/article/467843165.html";
+    OuDiaSecond1_07 => S107 => "OuDiaSecond.1.07" => "2019-07-11" => "https://oudiasecond.seesaa.net/article/467843165.html";
+    OuDiaSecond1_08 => S108 => "OuDiaSecond.1.08" => "2019-12-23" => "https://oudiasecond.seesaa.net/article/472787145.html";
+    OuDiaSecond1_09 => S109 => "OuDiaSecond.1.09" => "2020-03-16" => "https://oudiasecond.seesaa.net/article/474076133.html";
+    OuDiaSecond1_10 => S110 => "OuDiaSecond.1.10" => "2021-04-19" => "https://oudiasecond.seesaa.net/article/481081211.html";
+    OuDiaSecond1_11 => S111 => "OuDiaSecond.1.11" => "2021-05-30" => "https://oudiasecond.seesaa.net/article/481748971.html";
+    OuDiaSecond1_12 => S112 => "OuDiaSecond.1.12" => "2021-09-16" => "https://oudiasecond.seesaa.net/article/483445182.html";
+    OuDiaSecond1_13 => S113 => "OuDiaSecond.1.13" => "2022-02-22" => "https://oudiasecond.seesaa.net/article/485711374.html";
+    // No dedicated 1.14 article; link the article that starts at 1.14.
+    OuDiaSecond1_14 => S114 => "OuDiaSecond.1.14" => "2024-10-21" => "https://oudiasecond.seesaa.net/article/505315427.html";
+    OuDiaSecond1_15 => S115 => "OuDiaSecond.1.15" => "2024-10-21" => "https://oudiasecond.seesaa.net/article/505315427.html";
+    OuDiaSecond1_16 => S116 => "OuDiaSecond.1.16" => "2025-07-07" => "https://oudiasecond.seesaa.net/article/516816382.html";
+    OuDiaSecond1_17 => S117 => "OuDiaSecond.1.17" => "2026-05-02" => "https://oudiasecond.seesaa.net/article/520583382.html";
+    OuDiaSecond1_18 => S118 => "OuDiaSecond.1.18" => "2026-08-27" => "https://oudiasecond.seesaa.net/article/521431331.html";
 }
 
 /// A field in an IR struct.
