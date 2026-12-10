@@ -79,7 +79,7 @@ macro_rules! mk_versions {
 mk_versions! {
     @collect []
     0 => OuDia1_01  => O101 => "OuDia.1.01";
-    OuDia1_02       => O102 => "OuDia.1.01";
+    OuDia1_02       => O102 => "OuDia.1.02";
     OuDiaSecond1_10 => S110 => "OuDiaSecond.1.10";
     OuDiaSecond1_11 => S111 => "OuDiaSecond.1.11";
     OuDiaSecond1_12 => S112 => "OuDiaSecond.1.12";
