@@ -20,7 +20,7 @@ macro_rules! make_type {
             $( pub $field_name: $field_type, )*
         }
 
-        #[derive(Clone, Debug, Default, PartialEq)]
+        #[derive(Clone, Debug, Default)]
         pub struct [<$struct_name Cache>] {
             $( pub $cache_name: $cache_type, )*
         }

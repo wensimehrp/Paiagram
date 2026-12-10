@@ -44,12 +44,18 @@ pub enum ImportMode {
     Replace,
 }
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct WorldFieldContainer<D, C> {
     #[serde(flatten)]
     data: D,
     #[serde(skip)]
     pub cache: C,
+}
+
+impl<D: PartialEq, C> PartialEq for WorldFieldContainer<D, C> {
+    fn eq(&self, other: &Self) -> bool {
+        self.data.eq(&other.data)
+    }
 }
 
 impl<D, C> Deref for WorldFieldContainer<D, C> {
