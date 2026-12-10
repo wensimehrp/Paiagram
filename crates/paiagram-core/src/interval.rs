@@ -1,25 +1,24 @@
-use super::Interval;
-use crate::graph::Graph;
-use crate::{Coord, Distance, IntervalKey};
+use std::iter;
 
-impl Interval {
+use super::{Interval, IntervalCache, Wfc};
+use crate::{Coord, CoordType, Distance};
+
+impl Wfc<Interval, IntervalCache> {
+    pub fn positions(&self) -> impl DoubleEndedIterator<Item = Coord> {
+        iter::once(self.cache.hi_coor)
+            .chain(self.intermediate_nodes.iter().copied())
+            .chain(iter::once(self.cache.lo_coor))
+    }
     /// The length of the interval in metres.
     ///
     /// Uses the explicitly-stored length when present; otherwise sums the distances between
     /// consecutive points of [`Interval::positions`] according to the graph's coordinate type.
-    pub fn length(&self, key: IntervalKey, graph: &Graph) -> Distance {
+    pub fn length(&self, coord_type: CoordType) -> Distance {
         if let Some(d) = self.length {
             return Distance(d.get() as i32);
         };
-
-        let mut total = 0.0;
-        let mut prev: Option<Coord> = None;
-        for pos in self.positions(key, graph.nodes()) {
-            if let Some(prev) = prev {
-                total += graph.coord_type.distance_to_meters(prev, pos);
-            }
-            prev = Some(pos);
-        }
-        Distance(total.round() as i32)
+        // SAFETY: we have at least two elements in the iterator
+        let sum = coord_type.polyline_distance_meters(self.positions()).unwrap();
+        Distance(sum.round() as i32)
     }
 }

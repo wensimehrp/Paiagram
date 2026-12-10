@@ -183,24 +183,12 @@ make_type! {
         direction: graph::IntervalDirection,
     }
     cache {
+        /// The coordinate of the higher keyed node
+        hi_coor: Coord,
+        /// The coordinate of the lower keyed node
+        lo_coor: Coord,
         /// trips passing this interval
         trips: EcoVec<TripKey>,
-    }
-}
-
-impl Interval {
-    /// The full polyline of the interval, from its high-key endpoint through the
-    /// intermediate positions to its low-key endpoint.
-    pub fn positions(
-        &self,
-        IntervalKey { hi, lo }: IntervalKey,
-        nodes: &NodeCollection,
-    ) -> impl Iterator<Item = Coord> + DoubleEndedIterator {
-        chain!(
-            nodes.get(&hi).map(|wfc| wfc.pos),
-            self.intermediate_nodes.iter().cloned(),
-            nodes.get(&lo).map(|wfc| wfc.pos)
-        )
     }
 }
 

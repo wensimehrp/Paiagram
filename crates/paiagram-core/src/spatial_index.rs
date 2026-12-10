@@ -82,9 +82,9 @@ fn build_progress(
         let mut positions: EcoVec<(XyPos, f32)> = EcoVec::new();
         let mut prev: Option<Coord> = None;
         let mut total_distance = 0.0f32;
-        for coord in interval.positions(key, graph.nodes()) {
+        for coord in interval.positions() {
             if let Some(prev) = prev {
-                total_distance += graph.coord_type.distance_to_meters(prev, coord) as f32;
+                total_distance += graph.coord_type.distances_meters(prev, coord) as f32;
             }
             prev = Some(coord);
             positions.push((graph.coord_type.project(coord), total_distance));

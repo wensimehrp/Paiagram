@@ -109,7 +109,8 @@ impl CoordType {
     }
 
     /// The distance between two coordinates, in metres.
-    pub fn distance_to_meters(self, a: Coord, b: Coord) -> f64 {
+    #[inline]
+    pub fn distances_meters(self, a: Coord, b: Coord) -> f64 {
         match self {
             Self::Flat => {
                 let dx = f64::from(a.0) - f64::from(b.0);
@@ -120,6 +121,47 @@ impl CoordType {
                 let (lon1, lat1) = a.to_wgs84();
                 let (lon2, lat2) = b.to_wgs84();
                 haversine(lon1, lat1, lon2, lat2)
+            }
+        }
+    }
+
+    /// The total distance along a sequence of coordinates, in metres.
+    ///
+    /// Returns `None` if the iterator is empty, or `Some(0.0)` if it contains a single point.
+    pub fn polyline_distance_meters(
+        self,
+        mut positions: impl Iterator<Item = Coord>,
+    ) -> Option<f64> {
+        let first = positions.next()?;
+        match self {
+            Self::Flat => {
+                let (sum, _) = positions.fold((0.0, first), |(acc, prev), curr| {
+                    let dx = f64::from(curr.0) - f64::from(prev.0);
+                    let dy = f64::from(curr.1) - f64::from(prev.1);
+                    (acc + dx.hypot(dy), curr)
+                });
+                Some(sum)
+            }
+            Self::Wgs(_) => {
+                let (first_lon, first_lat_deg) = first.to_wgs84();
+                let first_lat = first_lat_deg.to_radians();
+                let (sum, _, _, _) = positions.fold(
+                    (0.0, first_lon, first_lat, first_lat.cos()),
+                    |(acc, prev_lon, prev_lat, prev_cos), curr| {
+                        let (curr_lon, curr_lat_deg) = curr.to_wgs84();
+                        let curr_lat = curr_lat_deg.to_radians();
+                        let curr_cos = curr_lat.cos();
+
+                        let delta_lat = curr_lat - prev_lat;
+                        let delta_lon = (curr_lon - prev_lon).to_radians();
+                        let a = (delta_lat / 2.0).sin().powi(2)
+                            + prev_cos * curr_cos * (delta_lon / 2.0).sin().powi(2);
+                        let c = 2.0 * a.sqrt().atan2((1.0 - a).sqrt());
+
+                        (acc + EARTH_RADIUS_METERS * c, curr_lon, curr_lat, curr_cos)
+                    },
+                );
+                Some(sum)
             }
         }
     }

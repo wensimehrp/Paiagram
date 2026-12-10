@@ -158,6 +158,10 @@ impl World {
         }
         ret.graph.coord_type = new.graph.coord_type;
 
+        if spatial_dirty {
+            ret.graph.populate_interval_neighbors();
+        }
+
         (ret, spatial_dirty)
     }
 }

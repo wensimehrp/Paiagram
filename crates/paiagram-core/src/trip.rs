@@ -454,7 +454,7 @@ fn unwind(
             return Some(Distance::ZERO);
         }
         let key = IntervalKey::new(a, b);
-        graph.intervals.get(&key).map(|e| e.length(key, graph))
+        graph.intervals.get(&key).map(|e| e.length(graph.coord_type))
     };
     // Dwelling does not count towards the average velocity.
     let stop_dur: TDuration = esb.iter().map(|s| s.dur).sum();

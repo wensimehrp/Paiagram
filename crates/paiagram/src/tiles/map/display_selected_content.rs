@@ -79,10 +79,7 @@ pub fn display_selected_content(
                 let Some(interval) = app.graph.intervals().get(interval_key) else {
                     continue;
                 };
-                let points: Vec<_> = interval
-                    .positions(*interval_key, app.graph.nodes())
-                    .map(coord_to_pos)
-                    .collect();
+                let points: Vec<_> = interval.positions().map(coord_to_pos).collect();
                 ui.painter().line(points, Stroke::new(3.0, Color32::RED));
             }
         }
@@ -177,18 +174,9 @@ fn map_trip_lines(
             let interval_key = IntervalKey::new(prev, curr);
             if let Some(interval) = world.graph.intervals().get(&interval_key) {
                 if interval_key.hi == prev {
-                    v.extend(
-                        interval
-                            .positions(interval_key, world.graph.nodes())
-                            .map(coord_to_pos.clone()),
-                    )
+                    v.extend(interval.positions().map(coord_to_pos.clone()))
                 } else {
-                    v.extend(
-                        interval
-                            .positions(interval_key, world.graph.nodes())
-                            .rev()
-                            .map(coord_to_pos.clone()),
-                    )
+                    v.extend(interval.positions().rev().map(coord_to_pos.clone()))
                 }
             } else {
                 v.extend(

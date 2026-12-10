@@ -67,7 +67,9 @@ struct GraphNoCache {
 impl From<GraphNoCache> for Graph {
     fn from(GraphNoCache { coord_type, nodes, intervals }: GraphNoCache) -> Self {
         let adjacency = intervals.iter().flat_map(|(k, _)| [(k.hi, k.lo), (k.lo, k.hi)]).collect();
-        Self { coord_type, nodes, intervals, adjacency }
+        let mut new = Self { coord_type, nodes, intervals, adjacency };
+        new.populate_interval_neighbors();
+        new
     }
 }
 
@@ -127,7 +129,7 @@ impl Graph {
         let (Some(from), Some(to)) = (self.nodes.get(&from), self.nodes.get(&to)) else {
             return Distance::ZERO;
         };
-        Distance(self.coord_type.distance_to_meters(from.pos, to.pos).round() as i32)
+        Distance(self.coord_type.distances_meters(from.pos, to.pos).round() as i32)
     }
 
     /// Finds a shortest path with A*.
@@ -140,7 +142,7 @@ impl Graph {
             |node| {
                 let node = *node;
                 self.outgoing_intervals(node).map(move |(interval_key, interval)| {
-                    (interval_key.other(node), interval.length(interval_key, self))
+                    (interval_key.other(node), interval.length(self.coord_type))
                 })
             },
             |node| self.heuristic(*node, end),
@@ -201,12 +203,35 @@ impl Graph {
         self.intervals.remove(key)
     }
 
+    /// Creates a union of two graphs
     pub(crate) fn union(self, incoming: Graph) -> Self {
         Self {
             coord_type: incoming.coord_type,
             nodes: self.nodes.union(incoming.nodes),
             intervals: self.intervals.union(incoming.intervals),
             adjacency: self.adjacency.union(incoming.adjacency),
+        }
+    }
+
+    /// Update all intervals' cached endpoint coordinates.
+    pub(crate) fn populate_interval_neighbors(&mut self) {
+        for (node_key, node) in &self.nodes {
+            let min_key = (*node_key, NodeKey::MIN);
+            let max_key = (*node_key, NodeKey::MAX);
+            for interval_key in self
+                .adjacency
+                .range(min_key..=max_key)
+                .map(|&(source, target)| SortedKey::new(source, target))
+            {
+                let Some(interval) = self.intervals.get_mut(&interval_key) else {
+                    continue;
+                };
+                if *node_key == interval_key.hi {
+                    interval.cache.hi_coor = node.pos;
+                } else {
+                    interval.cache.lo_coor = node.pos;
+                }
+            }
         }
     }
 }
