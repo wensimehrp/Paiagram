@@ -235,9 +235,12 @@ pub fn show_ui(
             }
         })
     });
-    egui::CentralPanel::default().frame(Frame::default()).show(ui, |ui| {
-        puffin::profile_scope!("tiles");
-        let mut tile_viewer = TileViewer { app };
-        ui_state.mus.tree.ui(&mut tile_viewer, ui);
-    });
+    egui::CentralPanel::default().frame(Frame::default().fill(ui.visuals().window_fill())).show(
+        ui,
+        |ui| {
+            puffin::profile_scope!("tiles");
+            let mut tile_viewer = TileViewer { app };
+            ui_state.mus.tree.ui(&mut tile_viewer, ui);
+        },
+    );
 }
