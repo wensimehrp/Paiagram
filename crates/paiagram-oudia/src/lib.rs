@@ -11,7 +11,7 @@ mod display_settings;
 mod ir;
 mod time;
 mod timetable;
-mod versions;
+pub mod versions;
 
 pub use ast::*;
 pub use diagram::*;
