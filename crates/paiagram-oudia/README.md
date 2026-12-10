@@ -7,7 +7,7 @@ Both OuDia and OuDiaSecond are popular railway scheduling tools used in Japan.
 
 This crate does not support parsing [WINDIA] files.
 
-The crate has these main goals:
+Main features:
 
 - Be able to parse `.oud`/`.oud2` strings into human readable intermediate representation in simple,
   comprehensible English.
@@ -26,7 +26,7 @@ for details. Take a look at [`parse_utf8`] and [`Root`] to get started!
 [OuDiaSecond]: http://oudiasecond.seesaa.net/
 [WINDIA]: https://www.vector.co.jp/soft/win31/home/se021682.html
 
-## Format Features
+## Specification Support
 
 This crate currently supports most (but not all) of the OuDia and OuDiaSecond file formats:
 
@@ -42,6 +42,9 @@ This crate currently supports most (but not all) of the OuDia and OuDiaSecond fi
 - Helper methods for better data handling.
 
 The parser internally skips unknown fields.
+
+**WARNING**: This crate mainly covers OuDiaSecond 1.18 and later. OuDia formats and versions newer
+than OuDiaSecond 1.10 (inclusive) may still parse, but may not serialize correctly.
 
 ## Why Little Copy?
 
