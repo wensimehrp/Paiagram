@@ -12,6 +12,10 @@
 //! [`OuDiaSecond1_18`] and [`OuDia1_02`]. A special version token is [`Latest`], which is a type
 //! alias to the latest version token.
 //!
+//! Each version token limits the caller's ability to read and mutate data. For example, the caller
+//! may use the [`OuDia1_02`] token to read and mutate trips' time, but not their operations, as
+//! operations are OuDiaSecond exclusive and don't exist in OuDia!
+//!
 //! Each IR struct's field is in the form [`Field<T, SinceVersion, UntilVersion>`]
 //! - `T` is the underlying type of the field. For example, if `T` is [`u32`], the field will behave
 //!   like a [`u32`]. If `T` is a [`String`], the field will behave like a [`String`].
