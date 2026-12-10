@@ -12,9 +12,22 @@
 //! [`OuDiaSecond1_18`] and [`OuDia1_02`]. A special version token is [`Latest`], which is a type
 //! alias to the latest version token.
 //!
-//! Each version token limits the caller's ability to read and mutate data. For example, the caller
-//! may use the [`OuDia1_02`] token to read and mutate trips' time, but not their operations, as
-//! operations are OuDiaSecond exclusive and don't exist in OuDia!
+//! ## When, Where, and Why to Use the Token
+//!
+//! You should use the version token when querying, mutating, and especially serializing the data.
+//! Each version token limits the caller's ability to read and mutate data to what is covered by
+//! this specific version. For example, the caller may use the [`OuDia1_02`] token to read and
+//! mutate trips' time, but not their operations, as operations are OuDiaSecond exclusive and don't
+//! exist in OuDia!
+//!
+//! The version token also helps controlling the serialization process. If you use the version token
+//! [`OuDia1_02`] when serializing, you will get a nice little Shift-JIS encoded .oud file, that
+//! only serializes the contents covered by that version. Therefore, there won't be any `OTRessya`
+//! or `OperationXXA` fields in the final output. If you use any of the `OuDiaSecond` tokens, say,
+//! [`OuDiaSecond1_04`], you will get a UTF-8-with-[BOM] encoded file that opens painlessly in the
+//! latest version of `OuDiaSecond`.
+//!
+//! [BOM]: https://en.wikipedia.org/wiki/Byte_order_mark
 //!
 //! Each IR struct's field is in the form [`Field<T, SinceVersion, UntilVersion>`]
 //! - `T` is the underlying type of the field. For example, if `T` is [`u32`], the field will behave
@@ -36,9 +49,11 @@
 //! doesn't come without any cost. The most obvious downside is it requires writing a ridiculous
 //! amount of `.into()` calls when constructing IR structs, as Rust can't automatically turn a type
 //! `T` into [`Field<T, Since, Until>`] without you explicitly telling the compiler to cast the
-//! value. Though, _reading_ from IRs is mostly unaffected, as accessing type `T` from [`Field<T>`]
-//! is mostly transparent, thanks to [`std::ops::Deref`] and [`std::ops::DerefMut`]. _Extracting_
-//! values, on the other hand, requires using the [`Field::into_inner`] method.
+//! value. _Extracting_ values also require using the [`Field::into_inner`] method.
+//!
+//! If you ever only want to read from a file and get its content regardless of the version, you
+//! can use the `into_latest` method on each IR struct to force convert the IR into the latest
+//! version. However, when you serialize your contents, **ALWAYS LOCK TO A SPECIFIC VERSION!**
 
 use std::cmp::Ordering;
 use std::marker::PhantomData;
@@ -48,14 +63,14 @@ mod sealed {
 }
 
 /// How to compare the version
-pub trait VersionOrd: sealed::Sealed {
+pub trait Version: sealed::Sealed {
     #[doc(hidden)]
     const NUM: u32;
     /// The version's string representation, e.g. `OuDiaSecond.1.12`.
     const VERSION_STR: &'static str;
 }
 
-pub const fn version_cmp<A: VersionOrd, B: VersionOrd>() -> Ordering {
+pub const fn version_cmp<A: Version, B: Version>() -> Ordering {
     if A::NUM < B::NUM {
         Ordering::Less
     } else if A::NUM > B::NUM {
@@ -113,7 +128,7 @@ macro_rules! mk_versions {
         impl sealed::Sealed for $Version {}
 
         #[allow(dead_code)]
-        impl VersionOrd for $Version {
+        impl Version for $Version {
             const NUM: u32 = $num;
             const VERSION_STR: &'static str = $s;
         }
@@ -158,16 +173,20 @@ mk_versions! {
 }
 
 /// A field in an IR struct.
-pub struct Field<T, Since: VersionOrd = OuDia1_02, Until: VersionOrd = Latest> {
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Field<T, Since: Version = OuDia1_02, Until: Version = Latest> {
     /// The inner field
+    #[cfg_attr(feature = "serde", serde(flatten))]
     inner: T,
     /// Earliest version this field is valid. Inclusive.
+    #[cfg_attr(feature = "serde", serde(skip))]
     since: PhantomData<Since>,
     /// Latest version this field is valid. Inclusive.
+    #[cfg_attr(feature = "serde", serde(skip))]
     until: PhantomData<Until>,
 }
 
-impl<T, Since: VersionOrd, Until: VersionOrd> Field<T, Since, Until> {
+impl<T, Since: Version, Until: Version> Field<T, Since, Until> {
     const VALID_RANGE: () =
         assert!(Since::NUM <= Until::NUM, "Field `Since` version must be <= `Until` version");
 
@@ -182,26 +201,23 @@ impl<T, Since: VersionOrd, Until: VersionOrd> Field<T, Since, Until> {
         self.inner
     }
 
-    /// Pushes the field into latest
-    pub fn into_latest(self) -> Field<T, Since, Latest> {
-        Field::<T, Since, Latest>::new(self.inner)
+    /// Force parse the field as the latest version.
+    ///
+    /// This might introduce unwanted effects, e.g., a deprecated field might pop up in this case.
+    /// However, it works well if you only need to query some fields.
+    pub fn into_latest(self) -> Field<T, Latest, Latest> {
+        self.into_version::<Latest>()
+    }
+
+    /// Pushes the field into a specific version
+    ///
+    /// This might introduce unwanted effects, e.g., a deprecated field might pop up in this case.
+    pub fn into_version<V: Version>(self) -> Field<T, V, V> {
+        Field::<T, V, V>::new(self.inner)
     }
 }
 
-impl<T, Since: VersionOrd, Until: VersionOrd> std::ops::DerefMut for Field<T, Since, Until> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.inner
-    }
-}
-
-impl<T, Since: VersionOrd, Until: VersionOrd> std::ops::Deref for Field<T, Since, Until> {
-    type Target = T;
-    fn deref(&self) -> &Self::Target {
-        &self.inner
-    }
-}
-
-impl<T, Since: VersionOrd, Until: VersionOrd> From<T> for Field<T, Since, Until> {
+impl<T, Since: Version, Until: Version> From<T> for Field<T, Since, Until> {
     fn from(inner: T) -> Self {
         Self::new(inner)
     }
