@@ -50,7 +50,6 @@ rfd.workspace = true
 serde.workspace = true
 walkers.workspace = true
 web-time.workspace = true
-wgpu.workspace = true  # workaround for wgsl_bindgen
 
 [build-dependencies]
 wesl.workspace = true
