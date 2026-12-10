@@ -60,6 +60,7 @@ impl FromStr for Color {
 
 ir_enum! {
     /// Supported list of file formats.
+    #[derive(PartialOrd)]
     FileFormat;
     OuDia1_01 => "OuDia.1.01",
     OuDia1_02 => "OuDia.1.02",
@@ -72,6 +73,15 @@ ir_enum! {
     OuDiaSecond1_16 => "OuDiaSecond.1.16",
     OuDiaSecond1_17 => "OuDiaSecond.1.17",
     OuDiaSecond1_18 => "OuDiaSecond.1.18",
+}
+
+impl FileFormat {
+    pub fn is_oudia(&self) -> bool {
+        self <= &Self::OuDia1_02
+    }
+    pub fn is_oudiasecond(&self) -> bool {
+        self >= &Self::OuDiaSecond1_10
+    }
 }
 
 ir! {
