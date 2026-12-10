@@ -13,3 +13,6 @@ categories.workspace = true
 
 [dependencies]
 fluent = "0.17.0"
+
+[lints]
+workspace = true

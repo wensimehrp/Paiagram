@@ -26,3 +26,6 @@ thiserror.workspace = true
 pretty_assertions.workspace = true
 rstest.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

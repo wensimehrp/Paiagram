@@ -16,3 +16,6 @@ either.workspace = true
 paiagram-core.workspace = true
 serde.workspace = true
 vec1 = { workspace = true, features = ["serde"] }
+
+[lints]
+workspace = true

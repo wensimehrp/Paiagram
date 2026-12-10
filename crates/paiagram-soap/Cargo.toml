@@ -7,3 +7,6 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 petgraph.workspace = true
+
+[lints]
+workspace = true

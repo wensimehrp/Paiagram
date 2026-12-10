@@ -27,3 +27,6 @@ idb.workspace = true
 jiff = { workspace = true, features = ["js"] }
 wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
+
+[lints]
+workspace = true

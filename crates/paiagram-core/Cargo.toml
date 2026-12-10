@@ -37,3 +37,6 @@ smallvec.workspace = true
 thin-vec.workspace = true
 web-time.workspace = true
 zrip.workspace = true
+
+[lints]
+workspace = true

@@ -22,3 +22,6 @@ rayon.workspace = true
 rquickjs.workspace = true
 rquickjs-serde.workspace = true
 serde.workspace = true
+
+[lints]
+workspace = true
