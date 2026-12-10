@@ -208,7 +208,7 @@ impl Tile for MareyTile {
     }
     fn main_display(&mut self, app: &mut App, ui: &mut Ui) {
         puffin::profile_function!();
-        let Some(curr_route) = self.update_cache(app) else {
+        let Some(_curr_route) = self.update_cache(app) else {
             ui.centered_and_justified(|ui| ui.heading("Route does not exist"));
             return;
         };
@@ -462,7 +462,7 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
                 color: style.color,
             };
             let schedule = trip.schedule.clone().with_entry_shift(selected.editing_offset);
-            let Some(polylines) = route.intervals.populate_schedule(&app, &schedule) else {
+            let Some(polylines) = route.intervals.populate_schedule(app, &schedule) else {
                 continue;
             };
             let polylines = polylines.clone();
@@ -529,7 +529,7 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
             });
         }
 
-        route.intervals.populate_schedule(&app, &schedule).into_iter().flatten().for_each(
+        route.intervals.populate_schedule(app, &schedule).into_iter().flatten().for_each(
             |polyline| {
                 draw_polyline(&tile.navi, &polyline, &station_heights, &mut painter, stroke);
             },

@@ -70,7 +70,7 @@ pub fn make_world(
         }
         ImportType::OuDia => oudia::parse_oudia(OudFileType::OuDia(data)),
         ImportType::OuDiaSecond => {
-            oudia::parse_oudia(OudFileType::OuDiaSecond(&str::from_utf8(data)?))
+            oudia::parse_oudia(OudFileType::OuDiaSecond(str::from_utf8(data)?))
         }
         ImportType::Gtfs => gtfs::parse_gtfs(data),
         ImportType::PaiagramPaia => {

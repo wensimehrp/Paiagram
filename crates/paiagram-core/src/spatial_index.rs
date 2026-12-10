@@ -91,7 +91,7 @@ fn build_progress(
         }
         // normalize the processes
         for (_, progress) in positions.make_mut().iter_mut() {
-            *progress = *progress / total_distance
+            *progress /= total_distance
         }
         positions
     } else {

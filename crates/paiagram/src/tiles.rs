@@ -212,7 +212,7 @@ pub(crate) trait Navigatable {
         }
 
         self.post_navigation(response);
-        return moved;
+        moved
     }
     fn clamp_zoom(&self, zoom_x: f32, zoom_y: f32) -> (f32, f32) {
         (zoom_x, zoom_y)

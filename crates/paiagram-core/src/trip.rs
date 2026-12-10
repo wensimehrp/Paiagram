@@ -312,8 +312,8 @@ struct EstimateSketch {
 type OutputInner = (Option<TEstimate>, EstimateEntry);
 
 thread_local! {
-    static ESTIMATE_BUFFER: Cell<Vec<EstimateSketch>> = Cell::new(Vec::new());
-    static OUTPUT_BUFFER: Cell<Vec<OutputInner>> = Cell::new(Vec::new());
+    static ESTIMATE_BUFFER: Cell<Vec<EstimateSketch>> = const { Cell::new(Vec::new()) };
+    static OUTPUT_BUFFER: Cell<Vec<OutputInner>> = const { Cell::new(Vec::new()) };
 }
 
 enum StackElem {

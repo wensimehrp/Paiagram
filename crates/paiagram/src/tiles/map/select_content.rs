@@ -115,7 +115,7 @@ pub fn find_interval_within_range(
                 .iter()
                 .copied()
                 .map(|(xy, _)| xy)
-                .map(xy_to_pos.clone())
+                .map(xy_to_pos)
                 .tuple_windows()
                 .zip(std::iter::repeat(interval))
         })

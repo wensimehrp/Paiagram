@@ -159,7 +159,7 @@ fn parse_timetable_entries(ast: &[Ast]) -> Result<Vec<TimetableEntry>, ParseIrEr
         })?;
     let times = times
         .split(',')
-        .map(|s| TimetableEntry::from_str(s))
+        .map(TimetableEntry::from_str)
         .collect::<Result<Vec<_>, _>>()
         .map_err(ParseIrErrorKind::from)?;
     let mut operations = ast.iter().filter_map(Ast::pair).filter_map(|(k, span, v)| {

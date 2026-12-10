@@ -18,7 +18,7 @@ where
     }
 }
 
-pub fn soap_pre<G>(graph: &G, iterations: u32) -> impl Fn(G::NodeId) -> (f32, f32) + '_
+pub fn soap_pre<G>(graph: &G, _iterations: u32) -> impl Fn(G::NodeId) -> (f32, f32) + '_
 where
     G: IntoNodeReferences + IntoEdgeReferences + NodeIndexable,
     G::NodeRef: NodeRef,
@@ -38,8 +38,8 @@ where
         let (ux, uy) = xy[ui];
         let (vx, vy) = xy[vi];
 
-        let angle_uv = (vy - uy).atan2(vx - ux);
-        let angle_vu = (uy - vy).atan2(ux - vx);
+        let _angle_uv = (vy - uy).atan2(vx - ux);
+        let _angle_vu = (uy - vy).atan2(ux - vx);
     }
     move |_| (0.0, 0.0)
 }
@@ -76,12 +76,12 @@ where
         positions[idx] = (states[idx].x, states[idx].y);
     }
 
-    for it in 0..iterations {
+    for _it in 0..iterations {
         for idx in active_indices.iter().copied() {
             states[idx].fx = 0.0;
             states[idx].fx = 0.0
         }
-        for face in [0.0, 0.0] {}
+        for _face in [0.0, 0.0] {}
     }
 
     move |node_id| positions[NodeIndexable::to_index(graph, node_id)]

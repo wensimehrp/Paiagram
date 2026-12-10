@@ -64,7 +64,7 @@ fn show_trip(tile: &mut TripTile, app: &mut App, ui: &mut Ui) {
         })
     else {
         ui.heading("Select a trip to display the schedule");
-        select_a_trip(ui, &mut tile.trip_key, &app);
+        select_a_trip(ui, &mut tile.trip_key, app);
         return;
     };
 
@@ -104,7 +104,7 @@ fn show_trip(tile: &mut TripTile, app: &mut App, ui: &mut Ui) {
     });
 
     ui.horizontal_wrapped(|ui| {
-        select_a_trip(ui, &mut tile.trip_key, &app);
+        select_a_trip(ui, &mut tile.trip_key, app);
         let selected_text_atoms = current_service_class
             .and_then(|key| app.service_classes.get(&key))
             .map_or("Unknown".into_atoms(), |wfc| {
@@ -144,7 +144,7 @@ fn show_trip(tile: &mut TripTile, app: &mut App, ui: &mut Ui) {
             ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
             let new_editing_offset = visual_schedule.estimates(&app.graph, |estimates| {
                 show_cursor_to_insert_at_idx(ui, 0);
-                let iter = estimates.into_iter().copied().enumerate();
+                let iter = estimates.iter().copied().enumerate();
                 iter.fold(None, |acc, (idx, (estimate, entry))| {
                     let ret = row_ui(
                         &visual_schedule,
@@ -152,7 +152,7 @@ fn show_trip(tile: &mut TripTile, app: &mut App, ui: &mut Ui) {
                         estimate,
                         tile.editing_offset,
                         entry,
-                        &app,
+                        app,
                         ui,
                     );
                     ui.end_row();
@@ -204,8 +204,8 @@ fn select_a_trip(ui: &mut Ui, existing_key: &mut Option<TripKey>, world: &World)
 }
 
 fn row_ui(
-    schedule: &TripSchedule,
-    estimates: &[(Option<TEstimate>, EstimateEntry)],
+    _schedule: &TripSchedule,
+    _estimates: &[(Option<TEstimate>, EstimateEntry)],
     estimate: Option<TEstimate>,
     edit_offset: Option<(TEntryId, Either<TDuration, TDuration>)>,
     entry: EstimateEntry,

@@ -2,7 +2,6 @@ use std::sync::mpsc;
 
 use anyhow::Context;
 use egui::*;
-use egui_i18n::tr;
 use log::error;
 use paiagram_core::{ImportMode, SaveData};
 use paiagram_rw::{AvailableSaves, LoadResult, SaveCategory, list_files};

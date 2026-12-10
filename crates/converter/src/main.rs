@@ -44,8 +44,8 @@ impl OutputFormat {
     }
 }
 
-fn convert(input: &str, format: OutputFormat) -> Result<String, String> {
-    return todo!();
+fn convert(_input: &str, _format: OutputFormat) -> Result<String, String> {
+    todo!()
     // if input.trim().is_empty() {
     //     return Err("Error: input is empty".into());
     // }
@@ -154,7 +154,7 @@ fn download_string(filename: &str, content: &str) -> Result<(), String> {
         .map_err(|_| "Could not cast anchor element".to_string())?;
 
     anchor.set_href(&url);
-    anchor.set_download(&filename);
+    anchor.set_download(filename);
     anchor.click();
     let _ = web_sys::Url::revoke_object_url(&url);
     Ok(())

@@ -19,7 +19,6 @@ use paiagram_core::{
 };
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
-use serde_json;
 use smallvec::SmallVec;
 
 /// The root structure of the qETRC JSON data
@@ -143,7 +142,7 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
             u8::from_str_radix(&color[5..=6], 16).unwrap(),
         );
         let key = ServiceClassKey::new();
-        service_class_map.insert(&*name, key);
+        service_class_map.insert(name, key);
         world.service_classes.insert(
             key,
             Wfc::new(ServiceClass {

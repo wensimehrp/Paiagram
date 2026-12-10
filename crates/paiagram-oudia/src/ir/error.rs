@@ -31,7 +31,7 @@ impl ParseIrError {
     }
     /// Display the error
     pub fn display<'src, 'err>(&'err self, src: &'src str) -> ParseIrErrorDisplay<'src, 'err> {
-        ParseIrErrorDisplay { src, err: &self }
+        ParseIrErrorDisplay { src, err: self }
     }
 }
 

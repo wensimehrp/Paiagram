@@ -37,7 +37,7 @@ pub fn display_selected_content(
                     continue;
                 };
                 let schedule = trip.schedule.clone().with_entry_shift(*editing_offset);
-                let points = map_trip_lines(&app, schedule, coord_to_pos);
+                let points = map_trip_lines(app, schedule, coord_to_pos);
                 ui.painter().line(points, Stroke::new(3.0, Color32::GREEN));
             }
         }
@@ -45,7 +45,7 @@ pub fn display_selected_content(
             if let Some(trip) = app.trips.get(trip_key) =>
         {
             let schedule = trip.schedule.clone().with_pushed_entry(*focused_pos);
-            let points = map_trip_lines(&app, schedule, coord_to_pos);
+            let points = map_trip_lines(app, schedule, coord_to_pos);
             ui.painter().line(points, Stroke::new(3.0, Color32::GREEN));
         }
         SelectedItems::Nodes(selected_nodes) => {

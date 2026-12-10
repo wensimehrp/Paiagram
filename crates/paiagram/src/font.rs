@@ -1,6 +1,5 @@
 use std::sync::{Arc, LazyLock};
 
-use anyhow::{Context as _, bail};
 use egui::mutex::RwLock;
 use egui::{Context, FontDefinitions, FontFamily, FontId, TextStyle};
 use fontdb::{Database, Family, ID};
@@ -81,6 +80,7 @@ pub(crate) fn load_default_font(ctx: Context, font_name: Arc<Mutex<String>>) {
 
 #[cfg(target_arch = "wasm32")]
 fn load_sarasa_cl(ctx: Context, font_name: Arc<Mutex<String>>) {
+    use anyhow::{Context as _, bail};
     const WASM_FONT_NAME: &str = "SarasaUiCL-Regular.ttf";
     wasm_bindgen_futures::spawn_local(async move {
         let parse = async move || -> anyhow::Result<_> {

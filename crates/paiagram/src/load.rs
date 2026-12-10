@@ -44,6 +44,6 @@ pub(crate) fn load_file(
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let _ = rayon::spawn(move || pollster::block_on(process));
+        rayon::spawn(move || pollster::block_on(process));
     }
 }

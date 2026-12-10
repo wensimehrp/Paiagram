@@ -218,7 +218,7 @@ fn main_display(tile: &mut ExtensionTile, app: &mut crate::App, ui: &mut Ui) {
                 && let ScriptRunningStatus::Finished(result) = std::mem::take(&mut *result)
             {
                 match result {
-                    Ok(world) => tile.script_eval_err = None,
+                    Ok(_world) => tile.script_eval_err = None,
                     Err(e) => tile.script_eval_err = Some(e.to_string()),
                 }
             }

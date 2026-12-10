@@ -130,7 +130,7 @@ fn gen_progress(
         })
     };
     let distance_to_source = curr_stn_nodes
-        .into_iter()
+        .iter()
         .filter_map(|source| dijkstra(source, successors, |node| *node == *current_node))
         .map(|(_, distance)| distance)
         .min()?;
@@ -138,7 +138,7 @@ fn gen_progress(
         return Some(0);
     }
     let distance_to_target = next_stn_nodes
-        .into_iter()
+        .iter()
         .filter_map(|source| dijkstra(source, successors, |node| *node == *current_node))
         .map(|(_, distance)| distance)
         .min()?;
@@ -181,7 +181,7 @@ impl MareyCoord {
 
     /// Checks if the progress is exactly on the station boundary
     pub fn is_at_boundary(self) -> bool {
-        (self.0 % Self::SUBDIVISION_LEN) == 0
+        self.0.is_multiple_of(Self::SUBDIVISION_LEN)
     }
 
     /// Splits into `(interval, progress)` for height interpolation between station heights.

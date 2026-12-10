@@ -63,7 +63,7 @@ fn make_root(
         .service_classes
         .iter()
         .map(|(key, cls)| {
-            (key.clone(), ServiceClass {
+            (*key, ServiceClass {
                 name: cls.name.clone(),
                 short_name: None,
                 timetable_text_color: to_color(cls.style.color),

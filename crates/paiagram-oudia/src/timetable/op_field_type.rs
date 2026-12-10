@@ -53,7 +53,7 @@ impl OpFieldType for Vec<EcoString> {
 
 impl OpFieldType for bool {
     fn parse_op_field(s: &str) -> Result<Self, ParseOperationError> {
-        Ok(s != "0" && s != "")
+        Ok(s != "0" && !s.is_empty())
     }
     fn write_op_field(&self, buf: &mut impl io::Write) -> io::Result<()> {
         buf.write_all(if *self { b"1" } else { b"" })

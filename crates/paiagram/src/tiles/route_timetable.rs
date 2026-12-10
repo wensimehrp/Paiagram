@@ -61,7 +61,7 @@ impl super::Tile for RouteTimetableTile {
         ui.horizontal(|ui| {
             puffin::profile_scope!("timetable_toolbar");
             if ui.button("refresh cache").clicked() {
-                self.cache = route.intervals.populate_route_timetable(&app);
+                self.cache = route.intervals.populate_route_timetable(app);
             }
             if ui.button("Export .csv").clicked() {
                 ExportRouteTimetable {
@@ -384,7 +384,7 @@ fn show_grid<'a>(
                             .graph
                             .nodes()
                             .get(&entry.node_key())
-                            .map_or("?".into(), |wfc| wfc.name.as_str());
+                            .map_or("?", |wfc| wfc.name.as_str());
                         Atom::from(track_name).atom_shrink(true)
                     } else {
                         let text_to_display = match entry {
@@ -430,7 +430,7 @@ fn show_grid<'a>(
                     ui.place(cell_rect, WidgetAtom::new(atoms));
                     paint_pos.or_else(|| {
                         ui.input(|r| r.pointer.hover_pos())
-                            .map_or(false, |pos| cell_rect.contains(pos))
+                            .is_some_and(|pos| cell_rect.contains(pos))
                             .then_some((pos2(left + cell_size.x, top + cell_size.y), stn_record))
                     })
                 })

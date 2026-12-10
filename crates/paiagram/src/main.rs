@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use log::{error, info, warn};
+use log::info;
 use paiagram::{App, UiState};
 use paiagram_core::SaveData;
 use paiagram_rw::SaveCategory;
@@ -104,6 +104,7 @@ struct Arguments {
 impl Arguments {
     #[cfg(target_arch = "wasm32")]
     fn parse_web() -> Self {
+        use log::{error, warn};
         match web_sys::window().and_then(|window| window.location().search().ok()).map(
             |url_string| {
                 info!("Handling web args... `{url_string}`");
@@ -137,8 +138,8 @@ fn main() -> eframe::Result<()> {
         multisampling: 1,
         ..Default::default()
     };
-    let args = Arguments::parse();
-    let msaa_samples = native_options.multisampling.max(1) as u32;
+    let _args = Arguments::parse();
+    let msaa_samples = u32::from(native_options.multisampling.max(1));
     info!("Initialized application");
     eframe::run_native(
         "Paiagram Drawer",

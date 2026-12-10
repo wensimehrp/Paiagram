@@ -183,7 +183,7 @@ impl egui::Widget for &mut Preferences {
                         }
                         ScrollArea::vertical().show(ui, |ui| {
                             for (idx, face) in FONT_DATABASE.read().faces().enumerate() {
-                                if let Err(_) = matches.binary_search(&idx) {
+                                if matches.binary_search(&idx).is_err() {
                                     continue;
                                 }
                                 let face_name = face.post_script_name.as_str();

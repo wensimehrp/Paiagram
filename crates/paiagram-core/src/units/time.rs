@@ -48,9 +48,9 @@ impl From<TimetableTime> for Tick {
     }
 }
 
-impl Into<TimetableTime> for Tick {
-    fn into(self) -> TimetableTime {
-        self.to_timetable_time()
+impl From<Tick> for TimetableTime {
+    fn from(val: Tick) -> Self {
+        val.to_timetable_time()
     }
 }
 
@@ -60,9 +60,9 @@ impl From<f64> for Tick {
     }
 }
 
-impl Into<f64> for Tick {
-    fn into(self) -> f64 {
-        self.0 as f64
+impl From<Tick> for f64 {
+    fn from(val: Tick) -> Self {
+        val.0 as f64
     }
 }
 
@@ -150,7 +150,7 @@ impl TimetableTime {
         let mut parts = time_part.split(':');
         let h = parts.next()?.parse::<i32>().ok()?;
         let m = parts.next()?.parse::<i32>().ok()?;
-        let s = parts.next().map(|s| s.parse::<i32>().ok()).flatten().unwrap_or(0);
+        let s = parts.next().and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
 
         if parts.next().is_some() {
             return None;

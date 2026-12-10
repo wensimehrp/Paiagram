@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Tile;
 use crate::tiles::trip::TripTile;
-use crate::{App, UiCommand, UiTile};
+use crate::App;
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceClassesTile {
@@ -39,7 +39,7 @@ impl Tile for ServiceClassesTile {
             let scroll_area = ScrollArea::vertical().auto_shrink(false);
             scroll_area.show_rows(ui, spacing, rows, |ui, row_range| {
                 let entries =
-                    (&app.service_classes).iter().skip(row_range.start).take(row_range.count());
+                    app.service_classes.iter().skip(row_range.start).take(row_range.count());
                 let show_entries = |ui: &mut Ui, selected| {
                     entries.fold(selected, |selected, (&sc_key, service_class)| {
                         let (stroke_atom, name_atom) = service_class_button_atoms(service_class);
@@ -120,7 +120,7 @@ impl Tile for ServiceClassesTile {
                         ui.add(Separator::default().horizontal());
                     });
                     ui.horizontal_wrapped(|ui| {
-                        chunk.iter().fold(acc, |acc, &(trip_key, name, time)| {
+                        chunk.iter().fold(acc, |acc, &(trip_key, name, _time)| {
                             let resp = ui.button(name).clicked();
                             acc.or(resp.then(|| TripTile::new(trip_key)))
                         })

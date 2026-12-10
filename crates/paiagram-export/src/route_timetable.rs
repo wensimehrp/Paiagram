@@ -32,14 +32,14 @@ impl ExportObject for ExportRouteTimetable {
         let row_length = route.intervals.len();
 
         writer.write_field("Trips")?;
-        let cols;
-        if *is_outbound {
+        
+        let cols = if *is_outbound {
             writer.write_record(route.intervals.iter().map(|i| get_name(i, world)))?;
-            cols = outbound_cols;
+            outbound_cols
         } else {
             writer.write_record(route.intervals.iter().rev().map(|i| get_name(i, world)))?;
-            cols = inbound_cols;
-        }
+            inbound_cols
+        };
 
         for (trip, entries) in cols {
             writer.write_field(world.trips.get(&trip).map_or("Unknown", |trip| &trip.name))?;

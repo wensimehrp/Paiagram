@@ -33,7 +33,7 @@ where
 /// Extract the string and parse it as a boolean. Treats any nonzero values as `true`.
 /// Empty values are treated as `false`.
 pub(crate) fn first_bool(s: &str) -> Result<bool> {
-    Ok(s != "0" && s != "")
+    Ok(s != "0" && !s.is_empty())
 }
 
 /// Color in RGB
@@ -51,7 +51,7 @@ impl FromStr for Color {
     type Err = ParseIntError;
     fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
         let bgr = u32::from_str_radix(s, 16)?;
-        let r = (bgr >> 00 & 0xff) as u8;
+        let r = (bgr & 0xff) as u8;
         let g = (bgr >> 08 & 0xff) as u8;
         let b = (bgr >> 16 & 0xff) as u8;
         Ok(Color([r, g, b]))

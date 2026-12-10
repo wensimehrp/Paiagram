@@ -91,7 +91,7 @@ fn show_trip_handles(
     points: &[Pos2],
     text_color: Color32,
     ui: &mut Ui,
-    mut painter: &mut Painter,
+    painter: &mut Painter,
     trip_key: TripKey,
     estimate_base: Option<TEstimate>,
 ) -> Option<(TEntryId, TEstimate, Either<TDuration, TDuration>)> {
@@ -189,7 +189,7 @@ fn show_trip_handles(
                     TravelMode::Flexible => (buttons::triangle_button_shape, triangle_handle_size),
                 };
             paint_fn(
-                &mut painter,
+                painter,
                 curr_arr_response.rect.center(),
                 handle_size,
                 arr_visuals.bg_stroke,
@@ -277,7 +277,7 @@ fn show_trip_handles(
                     }
                 };
             paint_fn(
-                &mut painter,
+                painter,
                 curr_dep_response.rect.center(),
                 handle_size,
                 dep_visuals.bg_stroke,
@@ -299,7 +299,7 @@ fn show_trip_handles(
                         !matches!(entry.dep, Some(TravelMode::At(_))),
                         !matches!(entry.dep, Some(TravelMode::For(_))),
                         !matches!(entry.dep, Some(TravelMode::Flexible)),
-                        !matches!(entry.dep, None),
+                        !entry.dep.is_none(),
                     ];
                     let btn = Button::new("At").right_text(
                         RichText::from(format!("{}", estimate_visual.dep))

@@ -20,18 +20,18 @@ impl super::Tile for StationTile {
         };
         ScrollArea::both().show(ui, |ui| {
             Frame::new().inner_margin(6).show(ui, |ui| {
-                station_ui(&stn, &app, ui);
+                station_ui(stn, app, ui);
             })
         });
     }
 }
 
-fn station_ui(stn: &Wfc<Station, StationCache>, app: &App, ui: &mut Ui) {
+fn station_ui(stn: &Wfc<Station, StationCache>, _app: &App, ui: &mut Ui) {
     puffin::profile_function!();
     ui.heading(stn.name.as_str());
     let mut all_trips: Vec<TripKey> = Vec::new();
     all_trips.sort_unstable();
     all_trips.dedup();
-    let buckets: [Vec<TripKey>; 24] = std::array::from_fn(|_| Vec::new());
-    for trip in all_trips {}
+    let _buckets: [Vec<TripKey>; 24] = std::array::from_fn(|_| Vec::new());
+    for _trip in all_trips {}
 }

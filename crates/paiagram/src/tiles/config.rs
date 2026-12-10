@@ -1,6 +1,5 @@
 use egui::{Frame, Margin, ScrollArea, Ui};
 use egui_extras::{Size, StripBuilder};
-use egui_i18n::tr;
 use serde::{Deserialize, Serialize};
 
 use super::Tile;

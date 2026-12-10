@@ -15,8 +15,8 @@ struct TripAllEdges<'a> {
     finalized: &'a mut MareyLines,
 }
 
-pub(super) fn make_trip_segments<'a>(
-    curr_bucket: &'a mut MareyLines,
+pub(super) fn make_trip_segments(
+    curr_bucket: &mut MareyLines,
     schedule: &TripSchedule,
     graph: &Graph,
     node_lookup: &NodeKeyHashMap<SmallVec<MareyCoord, 1>>,

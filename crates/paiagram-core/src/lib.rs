@@ -23,7 +23,6 @@ use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
 pub use egui::Color32;
 pub use graph::IntervalDirection;
-use itertools::chain;
 pub use key_gen::Key;
 use make_type::make_type;
 use nohash_hasher::BuildNoHashHasher;
@@ -418,5 +417,11 @@ impl Source {
         self.revision += 1;
         self.spawn_spatial_build();
         Ok(())
+    }
+}
+
+impl Default for Source {
+    fn default() -> Self {
+        Self::new()
     }
 }

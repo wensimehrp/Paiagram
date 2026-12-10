@@ -17,7 +17,7 @@ pub struct UiTiles {
 
 impl UiTiles {
     pub fn open_or_focus(&mut self, tile: UiTile) {
-        let focused_id = if let Some(tile_id) = self.tree.tiles.find_pane(&tile) {
+        let _focused_id = if let Some(tile_id) = self.tree.tiles.find_pane(&tile) {
             // Already exists → just focus it
             self.tree.make_active(|id, _| id == tile_id);
             self.tree.set_visible(tile_id, true);
@@ -59,7 +59,7 @@ impl Default for UiTiles {
         Self {
             tree: Tree::new_tabs(Id::unique("main"), vec![
                 UiTile::Start(StartTile::default()),
-                UiTile::Config(ConfigTile::default()),
+                UiTile::Config(ConfigTile),
             ]),
             maximized: None,
         }
@@ -115,7 +115,7 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
                     ("Service Classes", || ServiceClassesTile::default().into()),
                     ("Map",             || MapTile::default().into()),
                     ("Extension",       || ExtensionTile::default().into()),
-                    ("Config",          || ConfigTile::default().into()),
+                    ("Config",          || ConfigTile.into()),
                     ("Trip",            || TripTile::default().into()),
                 ];
                 for (text, tile) in tiles {
@@ -124,7 +124,7 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
                     }
                 }
                 if self.app.preferences.dev_mode && ui.button("Profiler").clicked() {
-                    self.app.open_or_focus(ProfilerTile::default());
+                    self.app.open_or_focus(ProfilerTile);
                 }
                 ScrollArea::vertical().show_rows(
                     ui,

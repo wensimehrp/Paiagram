@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::mpsc;
 
 use anyhow::Context;
-use log::{info, warn};
+use log::warn;
 
 use crate::save::MAX_AUTOSAVES;
 use crate::{ExportObject, SaveCategory, WriteResult};

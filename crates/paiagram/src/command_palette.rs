@@ -6,7 +6,7 @@ use paiagram_core::{RouteKey, StationKey, TripKey};
 use super::UiTile;
 use crate::tiles::all_tiles::*;
 use crate::widgets::search::build_matcher;
-use crate::{App, UiCommand};
+use crate::App;
 
 #[derive(Default)]
 pub(crate) struct CommandPalette {
@@ -118,7 +118,7 @@ impl CommandPalette {
         };
         if let Some(tile) = match item {
             MatchedType::Route(k) => Some(UiTile::Marey(MareyTile::new(k))),
-            MatchedType::Station(k) => None,
+            MatchedType::Station(_k) => None,
             MatchedType::Trip(k) => Some(UiTile::Trip(TripTile::new(k))),
             MatchedType::Tile(f) => Some(f()),
             MatchedType::LoadOuDiaSecond => {
