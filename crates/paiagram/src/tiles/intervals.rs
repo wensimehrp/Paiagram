@@ -42,7 +42,11 @@ impl super::Tile for IntervalsTile {
                         };
                         let response = Button::selectable(
                             self.focused == Some(interval_key),
-                            format!("{hi_text} {di_text} {lo_text}"),
+                            (
+                                hi_text.atom_align(Align2::LEFT_CENTER),
+                                di_text.atom_align(Align2::CENTER_CENTER).atom_grow(true),
+                                lo_text.atom_align(Align2::RIGHT_CENTER).atom_shrink(true),
+                            ),
                         )
                         .truncate()
                         .atom_ui(ui);
@@ -63,6 +67,11 @@ impl super::Tile for IntervalsTile {
                 ui.vertical_centered_justified(|ui| ui.heading("Interval does not exist"));
                 return;
             };
+            Grid::new("interval info grid").show(ui, |ui| {
+                ui.label("Interval length:");
+                ui.strong(interval.length(app.graph.coord_type).to_string());
+                ui.end_row();
+            });
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 for trip_key in &interval.cache.trips {
                     let Some(trip) = app.trips.get(trip_key) else {
