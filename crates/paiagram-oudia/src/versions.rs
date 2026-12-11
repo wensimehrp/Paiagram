@@ -112,6 +112,26 @@ macro_rules! mk_versions {
                 }
             }
         }
+
+        pub enum Versioned<T> {
+            $($EachVersion(T),)*
+            $Version(T),
+        }
+
+        impl<T> Versioned<T> {
+            pub fn into_inner(self) -> T {
+                match self {
+                    $(Self::$EachVersion(inner) => inner,)*
+                    Self::$Version(inner) => inner,
+                }
+            }
+            pub fn num(&self) -> u32 {
+                match self {
+                    $(Self::$EachVersion(_) => $EachVersion::NUM,)*
+                    Self::$Version(_) => $Version::NUM,
+                }
+            }
+        }
     };
     { // there's more...
         @collect[$($EachVersion:ident)*]
@@ -186,7 +206,7 @@ mk_versions! {
 }
 
 /// A field in an IR struct.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Field<T, Since: Version = OuDia1_02, Until: Version = Latest> {
     /// The inner field
@@ -248,6 +268,11 @@ impl<T, Since: Version, Until: Version> Field<T, Since, Until> {
         &mut self.inner
     }
 
+    /// Get a mutable reference of the field's data. Does not check the version token.
+    pub(crate) fn get_mut_unchecked(&mut self) -> &mut T {
+        &mut self.inner
+    }
+
     /// Set the field's data and discard the return value
     pub fn set<V: Version>(&mut self, v: V, data: T) {
         *self.get_mut::<V>(v) = data
@@ -290,7 +315,3 @@ impl<T, Since: Version, Until: Version> From<T> for Field<T, Since, Until> {
 /// ```
 #[doc(hidden)]
 const _: () = ();
-
-struct Foo {
-    pub bar: Field<u32>,
-}

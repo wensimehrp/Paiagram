@@ -49,6 +49,125 @@ pub enum IrFieldMode<T> {
     Default(fn() -> T),
 }
 
+/// The magic macro that defines each intermediate representation struct.
+macro_rules! new_ir {
+    (
+        $( #[$ir_attr:meta] )*
+        $IrName:ident;
+        $(
+            $( #[$field_attr:meta] )*
+            @[$Since:ident..=$Until:ident] $fld_name:ident:
+                $FldMode:ident($FldTy:ty $(, $fld_init:expr)?) =>
+                $AcsMode:ident($first_key:literal $(,$rest_key:literal)*; $parse_fn:expr)
+        ),* $(,)?
+    ) => {
+        use $crate::versions::{Versioned, Field};
+        use $crate::ast::QueryOud;
+
+        $( #[$ir_attr] )* #[derive(Clone, Debug, PartialEq, Default)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+        pub struct $IrName { $(
+            $( #[$field_attr] )* #[doc(alias = $first_key)] $( #[doc(alias = $rest_key)] )*
+            pub $fld_name: Field<$FldTy, $Since, $Until>,
+        )* }
+
+        impl TryFrom<Versioned<&[$crate::Ast<'_>]>> for $IrName {
+            type Error = ();
+            fn try_from(value: Versioned<&[$crate::Ast<'_>]>) -> std::result::Result<Self, Self::Error> {
+                // equivalent to saying `$fld_name_is_uninit`
+                $(new_ir!(@gen_ident_guard $fld_name $FldMode);)*
+                let version_num = value.num();
+                let ret = value.into_inner().iter().try_fold(Self::default(), |mut ret, node| {
+                    new_ir!(@match ret node @acc[] $(
+                        $fld_name: $FldMode => $AcsMode($first_key $(,$rest_key)*; $parse_fn)
+                    )*);
+                    Ok(ret)
+                }).map_err(|_: ()| ())?; // todo: populate
+                $(new_ir!(@finalize_ident $fld_name $FldMode $Since..=$Until version_num);)*
+                Ok(ret)
+            }
+        }
+    };
+    (@gen_ident_guard $fld_name:ident Ident) => { let mut $fld_name: bool = true; };
+    (@gen_ident_guard $fld_name:ident $Other:ident) => {};
+    // stuff inside the match...
+    (@match $ret:ident $node:ident @acc[$($acc:tt)*] ) => { // base case
+        match $node.key() {
+            $($acc)*
+            _ => {} // Unknown key??
+        }
+    };
+    (@match $ret:ident $node:ident @acc[$($acc:tt)*]
+        $fld_name:ident: $FldMode:ident =>
+        Custom($first_key:literal $(,$rest_key:literal)*; $parse_fn:expr) // we don't care!
+        $($rest:tt)*) => {
+        new_ir!(@match $ret $node @acc[$($acc)*] $($rest)*)
+    };
+    (@match $ret:ident $node:ident @acc[$($acc:tt)*]
+        $fld_name:ident: $FldMode:ident =>
+        $AcsMode:ident($first_key:literal $(,$rest_key:literal)*; $parse_fn:expr)
+        $($rest:tt)*) => {
+        new_ir!(@match $ret $node @acc[
+            $($acc)*
+            $first_key => {
+                for (_, span, val) in new_ir!(@iter_path $node $AcsMode $($rest_key),*) {
+                    let parsed = $parse_fn(val)?;
+                    new_ir!(@match_inner $ret parsed $fld_name $FldMode)
+                }
+            }
+        ] $($rest)*)
+    };
+    (@iter_path $node:ident Pair $($key:literal),*) => {
+        std::iter::once($node)$(.query_all($key))*.filter_map(Ast::pair)
+    };
+    (@iter_path $node:ident Object $($key:literal),*) => {
+        once($node)$(.query_all($key))*.filter_map(Ast::object)
+    };
+    (@match_inner $ret:ident $parsed:ident $fld_name:ident Ident) => { if $fld_name {
+        *$ret.$fld_name.get_mut_unchecked() = $parsed;
+        $fld_name = false;
+    }};
+    // We only care about ident in this case
+    (@finalize_ident $fld_name:ident Ident $Since:ident..=$Until:ident $version_num:ident) => {
+        if $fld_name && ($Since::NUM..=$Until::NUM).contains(&$version_num) { return Err(()); }
+    };
+    (@finalize_ident $fld_name:ident $Other:ident $Since:ident..$Until:ident) => { };
+}
+
+use crate::versions::*;
+
+fn one(d: &str) -> std::result::Result<u32, ()> {
+    Ok(10)
+}
+
+new_ir! {
+    MyIr;
+    @[S100..=S118] foo_bar: Ident(u32) => Pair("Uno", "Dos"; one),
+    @[S100..=S118] name2: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name3: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name4: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name5: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name6: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name7: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name8: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name9: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name10: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name11: Ident(u32) => Pair("Trie"; one),
+    @[S100..=S118] name12: Ident(u32) => Pair("Trie"; one),
+}
+
+#[cfg(test)]
+mod foo {
+    use crate::*;
+    #[test]
+    fn foo() {
+        let pair = Ast::Pair("foo".into(), None, "bar".into());
+        for this in Ast::Object("_".into(), None, ObjectBody(vec![pair])).query_all("foo") {
+            dbg!(this);
+        }
+    }
+}
+
 /// Defines an intermediate representation (IR) chunk.
 macro_rules! ir {
     {
@@ -160,7 +279,7 @@ macro_rules! ir {
         $FieldWrapper:ident Object([$first_key:literal, $($key:literal),+ $(,)?], $func:path)) => {
         if let $crate::ast::Ast::Object(key, span, val) = $node && key == $first_key {
             use $crate::ast::QueryOud;
-            for (_, _, val) in val$(.query_all($key))*.filter_map($crate::ast::Ast::object) {
+            for (_, _, val) in val.iter()$(.query_all($key))*.filter_map($crate::ast::Ast::object) {
                 ir!(@if_arm_inner span.clone(), val.as_ref(), $name; $FieldWrapper $func);
             }
             continue;
