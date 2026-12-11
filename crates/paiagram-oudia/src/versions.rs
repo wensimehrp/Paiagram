@@ -10,7 +10,10 @@
 //! outputting invalid states, Paiagram-OuDia encodes version information in struct fields. _Version
 //! information_ is represented by the _version tokens_ listed in this module, e.g.,
 //! [`OuDiaSecond1_18`] and [`OuDia1_02`]. A special version token is [`Latest`], which is a type
-//! alias to the latest version token.
+//! alias to the latest version token. You can refer to [akashiyaki01c's list] for each version's
+//! differences.
+//!
+//! [akashiyaki01c's list]: https://github.com/akashiyaki01c/oudia-rs/blob/master/docs/formats.md
 //!
 //! ## When, Where, and Why to Use the Token
 //!
@@ -20,9 +23,16 @@
 //! mutate trips' time, but not their operations, as operations are OuDiaSecond exclusive and don't
 //! exist in OuDia!
 //!
-//! The version token also helps controlling the serialization process. If you use the version token
-//! [`OuDia1_02`] when serializing, you will get a nice little Shift-JIS encoded .oud file, that
-//! only serializes the contents covered by that version. Therefore, there won't be any `OTRessya`
+//! Version token information is completely erased at _runtime_, and only serves as a compile
+//! time proof. It doesn't slow down your code, which is a nice property to have. If you try to
+//! write data into a field that is locked to a certain range with an invalid token, for example,
+//! writing to a field that's only available after [`OuDiaSecond1_10`] with the token [`OuDia1_02`],
+//! the compiler (or LSP) will stop and produce an error. Errors at _compile time_ are always better
+//! than error at _runtime_ 😄.
+//!
+//! The version token helps controlling the serialization process. If you use the version token
+//! [`OuDia1_02`] when serializing, you will get a nice little Shift-JIS encoded .oud file that only
+//! contains the contents covered by that specific version. Therefore, there won't be any `OTRessya`
 //! or `OperationXXA` fields in the final output. If you use any of the `OuDiaSecond` tokens, say,
 //! [`OuDiaSecond1_04`], you will get a UTF-8-with-[BOM] encoded file that opens painlessly in the
 //! latest version of `OuDiaSecond`.
@@ -36,20 +46,12 @@
 //! - `UntilVersion` shows the last version the field was available. In many cases, `UntilVersion`
 //!   will be [`Latest`], which means it is available until the current latest version.
 //!
-//! The version token information is completely erased at _runtime_, and only serves as a compile
-//! time proof. It doesn't slow down your code, which is a nice property to have. If you try to
-//! write an invalid field into an IR that is locked to a certain version, for example, writing to a
-//! field that's only available after [`OuDiaSecond1_10`] while the struct is locked at
-//! [`OuDia1_02`], the compiler will stop you from doing so. Errors at _compile time_ are always
-//! better than error at _runtime_ 😄.
-//!
 //! ## Friction
 //!
 //! It's worth mentioning that, while the compile time checks are virtually free, this method
-//! doesn't come without any cost. The most obvious downside is it requires writing a ridiculous
-//! amount of `.into()` calls when constructing IR structs, as Rust can't automatically turn a type
-//! `T` into [`Field<T, Since, Until>`] without you explicitly telling the compiler to cast the
-//! value. _Extracting_ values also require using the [`Field::into_inner`] method.
+//! doesn't come without any cost. You are forced to use getters and setters on fields that are
+//! already public, which could be pretty verbose - think of it as treating with a versioned
+//! [`Option`] that extracts info at compile time.
 //!
 //! If you only ever want to read from a file and get its content regardless of the version, you
 //! can use the `into_latest` method on each IR struct to force convert the IR into the latest
@@ -70,6 +72,7 @@ pub trait Version: sealed::Sealed {
     const VERSION_STR: &'static str;
 }
 
+/// Compare two versions
 pub const fn version_cmp<A: Version, B: Version>() -> Ordering {
     if A::NUM < B::NUM {
         Ordering::Less
@@ -78,6 +81,11 @@ pub const fn version_cmp<A: Version, B: Version>() -> Ordering {
     } else {
         Ordering::Equal
     }
+}
+
+/// Checks of the specified version is in the range Start..=End.
+pub const fn is_in_range<Start: Version, End: Version, V: Version>() -> bool {
+    Start::NUM <= V::NUM && V::NUM <= End::NUM
 }
 
 macro_rules! mk_versions {
@@ -121,7 +129,7 @@ macro_rules! mk_versions {
             "Token for save format [`", $s, "`](", $link, ").",
             " (Released ", $date, ")",
         )]
-        #[derive(PartialEq, Eq, PartialOrd, Ord)]
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
         pub struct $Version;
         #[allow(dead_code)]
         pub(crate) type $Abbrv = $Version;
@@ -149,6 +157,7 @@ macro_rules! mk_versions {
 
 mk_versions! {
     @collect [] 0 =>
+    // version      => abbr => liternal name      => release date => link
     OuDia1_00       => O100 => "OuDia.1.00"       => "2009-07-12" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
     OuDia1_01       => O101 => "OuDia.1.01"       => "2010-09-26" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
     OuDia1_02       => O102 => "OuDia.1.02"       => "2012-07-22" => "https://web.archive.org/web/20250831042417/http://take-okm.a.la9.jp/oudia/oudia_manual/c92_change/change.html";
@@ -177,6 +186,7 @@ mk_versions! {
 }
 
 /// A field in an IR struct.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Field<T, Since: Version = OuDia1_02, Until: Version = Latest> {
     /// The inner field
@@ -190,19 +200,25 @@ pub struct Field<T, Since: Version = OuDia1_02, Until: Version = Latest> {
     until: PhantomData<Until>,
 }
 
+macro_rules! invalid_version_hint {
+    () => {
+        concat!(
+            "The version token you passed in isn't in this field's acceptable range; ",
+            "i.e., this field is either introduced after your specified version, ",
+            "or it was deprecated before your version. ",
+            "Consider using a version token that is between this field's valid range.",
+        )
+    };
+}
+
 impl<T, Since: Version, Until: Version> Field<T, Since, Until> {
-    const VALID_RANGE: () =
+    const RANGE_IS_VALID: () =
         assert!(Since::NUM <= Until::NUM, "Field `Since` version must be <= `Until` version");
 
     /// Create a new instance of this field
     pub const fn new(inner: T) -> Self {
-        let () = Self::VALID_RANGE;
+        let _ = Self::RANGE_IS_VALID;
         Self { inner, since: PhantomData, until: PhantomData }
-    }
-
-    /// Extract the underlying value
-    pub fn into_inner(self) -> T {
-        self.inner
     }
 
     /// Force parse the field as the latest version.
@@ -219,10 +235,62 @@ impl<T, Since: Version, Until: Version> Field<T, Since, Until> {
     pub fn into_version<V: Version>(self) -> Field<T, V, V> {
         Field::<T, V, V>::new(self.inner)
     }
+
+    /// Get a reference of the field's data with the version token.
+    pub fn get<V: Version>(&self, _v: V) -> &T {
+        const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
+        &self.inner
+    }
+
+    /// Get a mutable reference of the field's data with the version token.
+    pub fn get_mut<V: Version>(&mut self, _v: V) -> &mut T {
+        const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
+        &mut self.inner
+    }
+
+    /// Set the field's data and discard the return value
+    pub fn set<V: Version>(&mut self, v: V, data: T) {
+        *self.get_mut::<V>(v) = data
+    }
+
+    /// Replace the field's data with new data and return the original value;
+    pub fn replace<V: Version>(&mut self, v: V, data: T) -> T {
+        const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
+        std::mem::replace(self.get_mut::<V>(v), data)
+    }
 }
 
 impl<T, Since: Version, Until: Version> From<T> for Field<T, Since, Until> {
     fn from(inner: T) -> Self {
         Self::new(inner)
     }
+}
+
+/// ```compile_fail
+/// use paiagram_oudia::versions::*;
+///
+/// struct InvalidStruct {
+///     foo: Field<u32, Latest, OuDia1_00>,
+/// }
+///
+/// let foo = InvalidStruct {
+///     foo: Field::new(21),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use paiagram_oudia::versions::*;
+///
+/// struct Foo {
+///     foo: Field<u32, OuDiaSecond1_10, OuDiaSecond1_18>,
+/// }
+/// let foo = Foo { foo: 100.into() };
+/// let a = foo.foo.get::<O102>();
+/// dbg!(a);
+/// ```
+#[doc(hidden)]
+const _: () = ();
+
+struct Foo {
+    pub bar: Field<u32>,
 }
