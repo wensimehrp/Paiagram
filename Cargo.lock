@@ -1082,7 +1082,7 @@ dependencies = [
 
 [[package]]
 name = "converter"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "paiagram-oudia",
  "ron",
@@ -4478,7 +4478,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -4531,7 +4531,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "arc-swap",
  "bitflags 2.13.2",
@@ -4562,7 +4562,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-export"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "csv",
  "krilla",
@@ -4574,7 +4574,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-extensions"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "egui",
  "log",
@@ -4590,14 +4590,14 @@ dependencies = [
 
 [[package]]
 name = "paiagram-i18n"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "fluent",
 ]
 
 [[package]]
 name = "paiagram-import"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ecow",
  "egui",
@@ -4632,7 +4632,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-raptor"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "paiagram-core",
  "raptor",
@@ -4640,7 +4640,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-rw"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "directories",
@@ -4656,7 +4656,7 @@ dependencies = [
 
 [[package]]
 name = "paiagram-selection"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "either",
  "paiagram-core",

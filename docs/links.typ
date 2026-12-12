@@ -22,7 +22,7 @@
     // Typst doesn't yet support that
     // Use hard-coded value for now
     // toml("../Cargo.toml").workspace.package.version
-    "0.1.3"
+    "0.2.1"
   },
   // site maintenance
   site-metrics: "https://stats.paiagram.com/share/O6Qv1L1GGWr5NUlG",
