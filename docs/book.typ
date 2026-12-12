@@ -43,6 +43,7 @@
     chapter-path("a-guide-to-timetabling"),
     chapter-path("resources"),
     other(content: [= Model], children: (
+      chapter-path("model/overview"),
       chapter-path("model/network"),
       chapter-path("model/route"),
       chapter-path("model/trips-vehicles"),
