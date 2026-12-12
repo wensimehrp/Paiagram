@@ -13,8 +13,8 @@ mod prep_marey;
 mod prep_route_timetable;
 mod sort_route_timetable;
 
-pub use prep_route_timetable::{RouteTimetable, RouteTimetableEntry, TimetableFlags};
-pub use sort_route_timetable::{SortMethod, SortPosition};
+pub use prep_route_timetable::{RouteTimetable, TimetableCell, TimetableFlags};
+pub use sort_route_timetable::{SortMethod, SortOrder};
 use thin_vec::ThinVec;
 
 use crate::graph::Graph;
@@ -150,7 +150,7 @@ fn gen_progress(
 /// A point on a Marey line.
 pub type MareyPoint = (TEstimate, EstimateEntry, MareyCoord);
 /// A set of Marey lines that resembles the trip's movement on a Marey chart.
-pub type MareyLines = SmallVec<ThinVec<MareyPoint>, 3>;
+pub type MareyLines = SmallVec<ThinVec<MareyPoint>, 2>;
 
 /// A normalized position on a Marey chart, stored as a 16.16 fixed-point coordinate.
 /// Intermediate nodes have a progress of at least 1. Start station nodes' progress is always 0.
@@ -259,7 +259,7 @@ impl RouteIntervals {
     }
 
     /// Prepare a lookup for the coordinates of every route node.
-    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<MareyCoord, 1>> {
+    fn prepare_lookup(&self, world: &World) -> NodeKeyHashMap<SmallVec<MareyCoord, 4>> {
         puffin::profile_function!();
         self.progresses(world).flatten().filter_map(|(key, coord)| Some((key, coord?))).fold(
             NodeKeyHashMap::default(),

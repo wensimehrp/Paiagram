@@ -7,7 +7,7 @@ use egui::*;
 use either::Either;
 use itertools::{Itertools, chain, izip};
 use paiagram_core::route::{
-    RouteTimetable, RouteTimetableEntry, SortMethod, SortPosition, StationRecord, TimetableFlags,
+    RouteTimetable, SortMethod, SortOrder, StationRecord, TimetableCell, TimetableFlags,
 };
 use paiagram_core::{RouteKey, TripKey};
 use paiagram_export::ExportRouteTimetable;
@@ -73,8 +73,9 @@ impl super::Tile for RouteTimetableTile {
             }
             if ui.button("Sort").clicked() {
                 self.cache.sort(&[
-                    SortMethod::FirstStationRow(SortPosition::SmallerFirst),
-                    SortMethod::EarliestDepartureTime(SortPosition::SmallerFirst),
+                    SortMethod::DepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
+                    SortMethod::FirstStationRow(SortOrder::SmallerFirst),
+                    SortMethod::EarliestDepTime(SortOrder::SmallerFirst),
                 ]);
             }
             ui.checkbox(&mut self.show_estimates, "Show estimates");
@@ -248,7 +249,7 @@ fn show_trip_header(
     app: &App,
     ui: &mut Ui,
     cell_size: Vec2,
-    columns: &[(TripKey, EcoVec<RouteTimetableEntry>)],
+    columns: &[(TripKey, EcoVec<TimetableCell>)],
     scroll: Vec2,
 ) -> Vec2 {
     puffin::profile_function!();
@@ -313,7 +314,7 @@ fn show_grid<'a>(
     ui: &mut Ui,
     cell_size: Vec2,
     station_records: impl Iterator<Item = (&'a StationRecord, &'a TimetableFlags)> + Clone,
-    columns: &[(TripKey, EcoVec<RouteTimetableEntry>)],
+    columns: &[(TripKey, EcoVec<TimetableCell>)],
     scroll: Vec2,
 ) -> (Vec2, Option<(Pos2, &'a StationRecord)>) {
     puffin::profile_function!();
@@ -370,7 +371,7 @@ fn show_grid<'a>(
                     chain!(
                         section.iter().copied().map(Either::Left),
                         iter::once(Either::Right(())),
-                        iter::repeat(Either::Left(RouteTimetableEntry::NotInOperation)),
+                        iter::repeat(Either::Left(TimetableCell::Inactive)),
                     ),
                 )
                 .flat_map(|((station_record, display_mode), entry)| {
@@ -378,7 +379,7 @@ fn show_grid<'a>(
                 })
                 .scan(None, |disp_progress, (station_record, disp_mode, entry)| {
                     let ret = if disp_mode == TimetableFlags::TRACK
-                        && let Either::Left(RouteTimetableEntry::Active(_, entry)) = entry
+                        && let Either::Left(TimetableCell::Active(_, entry)) = entry
                     {
                         let track_name = app
                             .graph
@@ -388,7 +389,7 @@ fn show_grid<'a>(
                         Atom::from(track_name).atom_shrink(true)
                     } else {
                         let text_to_display = match entry {
-                            Either::Left(RouteTimetableEntry::Active(es, entry)) => {
+                            Either::Left(TimetableCell::Active(es, entry)) => {
                                 *disp_progress = Some(true);
                                 match [show_estimates, disp_mode == TimetableFlags::ARRIVAL] {
                                     [true, true] => es.arr.to_oud2_string(false),
@@ -397,15 +398,16 @@ fn show_grid<'a>(
                                     [false, false] => entry.to_oud2_string_dep(false),
                                 }
                             }
+                            // TODO: use constants associated in RouteTimetableEntry
                             Either::Right(()) if *disp_progress == Some(true) => {
                                 *disp_progress = Some(false);
-                                "=====".into()
+                                TimetableCell::MARK_END_OF_SCHEDULE.into()
                             }
-                            Either::Left(RouteTimetableEntry::NotInOperation) | _ => {
+                            Either::Left(TimetableCell::Inactive) | _ => {
                                 if *disp_progress == Some(true) {
-                                    "║".into()
+                                    TimetableCell::MARK_BYPASS.into()
                                 } else {
-                                    "..".into()
+                                    TimetableCell::MARK_INACTIVE.into()
                                 }
                             }
                         };

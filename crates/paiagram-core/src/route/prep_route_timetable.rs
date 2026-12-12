@@ -9,11 +9,42 @@ use crate::trip::{EstimateEntry, TEstimate};
 
 /// An entry in the timetable grid
 #[derive(Clone, Copy)]
-pub enum RouteTimetableEntry {
+pub enum TimetableCell {
     /// Trip is not in operation right now. Displayed as dots
-    NotInOperation,
+    Inactive,
     /// Trip is active
     Active(TEstimate, EstimateEntry),
+}
+
+impl TimetableCell {
+    // const MARK_END_OF_SCHEDULE: char = '▔';
+    // TODO: update glyphs in timetable font
+    pub const MARK_END_OF_SCHEDULE: &'static str = "=====";
+    pub const MARK_BYPASS: char = '║';
+    pub const MARK_INACTIVE: char = '‥';
+    pub const MARK_NONSTOP: char = '⇂';
+
+    /// Tells if the entry is inactive
+    pub fn is_inactive(&self) -> bool {
+        match self {
+            Self::Inactive => true,
+            Self::Active(..) => false,
+        }
+    }
+    /// Tells if the entry is active
+    pub fn is_active(&self) -> bool {
+        match self {
+            Self::Inactive => false,
+            Self::Active(..) => true,
+        }
+    }
+    /// Converts the active entry to an Option
+    pub fn active(&self) -> Option<(&TEstimate, &EstimateEntry)> {
+        match self {
+            Self::Inactive => None,
+            Self::Active(a, b) => Some((a, b)),
+        }
+    }
 }
 
 bitflags::bitflags! {
@@ -32,7 +63,7 @@ impl Default for TimetableFlags {
 }
 
 /// A column in the timetable
-pub type TimetableColumn = (TripKey, EcoVec<RouteTimetableEntry>);
+pub type TimetableColumn = (TripKey, EcoVec<TimetableCell>);
 
 /// The timetable to be displayed.
 #[derive(Default, Clone)]
@@ -98,26 +129,24 @@ fn merge_or_push_columns(
     let curr_col = if let Some((last_key, col)) = columns.make_mut().last_mut() // table's not empty
         && *last_key == trip_key     // Previous column is the same trip as the current one
         && let Some(prev_last_row) = // New cells don't collide with previous populated cells
-            col.iter().rposition(|entry| !matches!(entry, RouteTimetableEntry::NotInOperation))
+            col.iter().rposition(TimetableCell::is_active)
         && prev_last_row < first_row
     {
         col // don't place new rows above existing rows so only one check
     } else {
         // Truncate the previous column, if there is one
         columns.make_mut().last_mut().map(|(_, last_col)| {
-            let prev_last_row = last_col
-                .iter()
-                .rposition(|entry| !matches!(entry, RouteTimetableEntry::NotInOperation))?;
+            let prev_last_row = last_col.iter().rposition(TimetableCell::is_active)?;
             last_col.truncate(prev_last_row + 1);
             Some(())
         });
-        columns.push((trip_key, eco_vec![RouteTimetableEntry::NotInOperation; intervals.len()]));
+        columns.push((trip_key, eco_vec![TimetableCell::Inactive; intervals.len()]));
         &mut columns.make_mut().last_mut().unwrap().1
     };
     for (cell, &(estimate, estimate_entry, _)) in
         curr_col.make_mut()[first_row..].iter_mut().zip(new_segment)
     {
-        *cell = RouteTimetableEntry::Active(estimate, estimate_entry)
+        *cell = TimetableCell::Active(estimate, estimate_entry)
     }
     columns
 }

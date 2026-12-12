@@ -1,4 +1,4 @@
-use paiagram_core::route::RouteTimetableEntry;
+use paiagram_core::route::TimetableCell;
 use paiagram_core::time::TimetableTime;
 use paiagram_core::trip::EstimateEntry;
 use paiagram_core::{Color32, RouteCache, RouteKey, ServiceClassKey, TripKey, Wfc, World};
@@ -113,7 +113,7 @@ fn make_root(
 
 fn make_trip(
     key: &TripKey,
-    entries: &[RouteTimetableEntry],
+    entries: &[TimetableCell],
     direction: Direction,
     world: &World,
     service_classes: &[(ServiceClassKey, ServiceClass)],
@@ -131,7 +131,7 @@ fn make_trip(
         timetable: entries
             .iter()
             .map(|ent| match ent {
-                RouteTimetableEntry::NotInOperation => TimetableEntry {
+                TimetableCell::Inactive => TimetableEntry {
                     service_mode: ServiceMode::NoOperation,
                     arrival_time: None,
                     departure_time: None,
@@ -139,7 +139,7 @@ fn make_trip(
                     arrival_ops: Vec::new(),
                     departure_ops: Vec::new(),
                 },
-                RouteTimetableEntry::Active(time, entry) => TimetableEntry {
+                TimetableCell::Active(time, entry) => TimetableEntry {
                     service_mode: match entry {
                         EstimateEntry::Derived(_) => ServiceMode::Pass,
                         EstimateEntry::Pinned(entry) if entry.dep.is_some() => ServiceMode::Stop,

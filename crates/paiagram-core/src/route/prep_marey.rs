@@ -19,11 +19,11 @@ pub(super) fn make_trip_segments(
     curr_bucket: &mut MareyLines,
     schedule: &TripSchedule,
     graph: &Graph,
-    node_lookup: &NodeKeyHashMap<SmallVec<MareyCoord, 1>>,
+    node_lookup: &NodeKeyHashMap<SmallVec<MareyCoord, 4>>,
 ) {
     curr_bucket.clear();
     schedule.estimates(graph, |est| {
-        let mut final_state = est.iter().fold(
+        let final_state = est.iter().fold(
             TripAllEdges { active: MareyLines::new(), finalized: curr_bucket },
             |all_edges, elem| {
                 _make_trip_segments(all_edges, elem, |key| {
@@ -31,7 +31,7 @@ pub(super) fn make_trip_segments(
                 })
             },
         );
-        final_state.finalized.extend(final_state.active.drain(..));
+        final_state.finalized.extend(final_state.active.into_iter());
         final_state.finalized.retain(|v| v.len() >= 2);
         final_state.finalized.shrink_to_fit();
     });
