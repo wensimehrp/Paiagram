@@ -26,7 +26,7 @@ exit 1
   #title[404]
   There's nothing here!\
   Please make sure that you've entered the correct URL.\
-  #link(<index>)[Return to home page]
+  #link(links.home)[Return to home page]
 ]
 
 #document("index.html", h.html(lang: "en")[
