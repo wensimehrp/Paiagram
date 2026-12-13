@@ -78,7 +78,8 @@ impl RouteTimetable {
     pub fn new(cache: MareyCache, route_intervals: &RouteIntervals) -> Self {
         puffin::profile_function!();
         // Using Slice::chunk_by here because I am cool 😎
-        cache.iter().fold(Self::default(), |Self { outbound_cols, inbound_cols }, (key, lines)| {
+        let d = Self::default();
+        let mut ret = cache.iter().fold(d, |Self { outbound_cols, inbound_cols }, (key, lines)| {
             Self {
                 // Outbound trips travel towards the last station, i.e. curr idx greater than prev
                 outbound_cols: lines
@@ -97,7 +98,18 @@ impl RouteTimetable {
                         merge_or_push_columns(columns, segment, *key, route_intervals, true)
                     }),
             }
-        })
+        });
+        // normalize return value
+        for (_, col) in std::iter::chain(
+            ret.inbound_cols.make_mut().iter_mut(),
+            ret.outbound_cols.make_mut().iter_mut(),
+        ) {
+            let Some(last_row) = col.iter().rposition(TimetableCell::is_active) else {
+                continue;
+            };
+            col.truncate(last_row + 1);
+        }
+        ret
     }
     pub fn sort(&mut self, methods: &[SortMethod]) {
         sort_timetable_columns(self.inbound_cols.make_mut(), methods);
@@ -134,12 +146,6 @@ fn merge_or_push_columns(
     {
         col // don't place new rows above existing rows so only one check
     } else {
-        // Truncate the previous column, if there is one
-        columns.make_mut().last_mut().map(|(_, last_col)| {
-            let prev_last_row = last_col.iter().rposition(TimetableCell::is_active)?;
-            last_col.truncate(prev_last_row + 1);
-            Some(())
-        });
         columns.push((trip_key, eco_vec![TimetableCell::Inactive; intervals.len()]));
         &mut columns.make_mut().last_mut().unwrap().1
     };
