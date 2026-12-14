@@ -5,13 +5,13 @@ use std::sync::{OnceLock, mpsc};
 use egui::Ui;
 use log::{error, info, warn};
 use paiagram_core::{ImportMode, SaveData, Source, World};
+use paiagram_log::Notifications;
 #[cfg(target_arch = "wasm32")]
 use paiagram_rw::SaveCategory;
 use paiagram_rw::{ExportObject, LoadResult, WriteResult};
 use paiagram_selection::SelectedItems;
 
 use crate::config::{Preferences, Settings};
-use crate::notification::{Message, Notifications};
 use crate::timer::GlobalTimer;
 use crate::ui_tiles::UiTiles;
 use crate::{UiCommand, UiTile};
@@ -87,7 +87,7 @@ impl App {
             settings: Settings::default(),
             selected_items: SelectedItems::None,
             save_path: None,
-            notifications: Notifications::new(),
+            notifications: Notifications::default(),
             ui_command_tx,
             ui_command_rx,
             world_read_tx,
@@ -190,14 +190,14 @@ impl App {
             puffin::profile_scope!("file_load");
             match result {
                 LoadResult::Aborted => {
-                    Message::info("Load aborted").send();
+                    info!(ui = true; "Load aborted");
                 }
                 LoadResult::Success((new_world, mode)) => {
                     let _ = self.source.import(new_world, mode);
-                    Message::success("Successfully imported data").send();
+                    info!(ui = true; "Successfully imported data");
                 }
                 LoadResult::Failed(e) => {
-                    Message::error(format!("Failed to load world: {e}")).send()
+                    error!(ui = true; "Failed to load world: {e}");
                 }
             }
         }

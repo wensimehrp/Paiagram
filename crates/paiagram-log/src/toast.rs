@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Notification module for Paiagram
-
 use std::sync::{OnceLock, mpsc};
 
 use egui::*;
-use log::{error, info, warn};
 
 static MESSAGE_TX: OnceLock<mpsc::Sender<Message>> = OnceLock::new();
 
@@ -18,11 +15,10 @@ pub struct Message {
 }
 
 /// The kind of the message
-enum MessageKind {
+pub enum MessageKind {
     Info,
-    Warning,
+    Warn,
     Error,
-    Success,
     Custom(Box<dyn CustomMessage>),
 }
 
@@ -32,70 +28,60 @@ pub trait CustomMessage: Send + 'static {
 
 impl Message {
     const MSG_LENGTH_SECS: f32 = 5.0;
-    pub fn info(msg: impl ToString) -> Self {
+    pub fn new(kind: MessageKind, msg: &impl ToString) -> Self {
+        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind }
+    }
+    pub fn info(msg: &impl ToString) -> Self {
         Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Info }
     }
-    pub fn warning(msg: impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Warning }
+    pub fn warning(msg: &impl ToString) -> Self {
+        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Warn }
     }
-    pub fn error(msg: impl ToString) -> Self {
+    pub fn error(msg: &impl ToString) -> Self {
         Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Error }
     }
-    pub fn success(msg: impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Success }
-    }
-    pub fn custom(msg: impl ToString, disp: impl CustomMessage) -> Self {
+    pub fn custom(msg: &impl ToString, disp: impl CustomMessage) -> Self {
         Self {
             inner: msg.to_string(),
             rem_secs: Self::MSG_LENGTH_SECS,
             kind: MessageKind::Custom(Box::new(disp)),
         }
     }
+    #[must_use]
     pub fn with_dur_secs(self, dur: f32) -> Self {
         Self { rem_secs: dur, ..self }
     }
-    /// Send the message, display it on screen, and log to console.
+    /// Send the message; display it on screen.
     /// Silently drops the error message if the receiver is uninitialized (rare) or disconnected
     /// (which means the main thread died... which means there's no value in displaying such a
     /// message to the user).
     pub fn send(self) {
-        // FIXME: perhaps factor this to a message macro? Info, warn, and error are called here,
-        //        so they don't log the true call site.
-        match &self.kind {
-            MessageKind::Info | MessageKind::Success | MessageKind::Custom(_) => {
-                info!("{}", &self.inner);
-            }
-            MessageKind::Warning => {
-                warn!("{}", &self.inner);
-            }
-            MessageKind::Error => {
-                error!("{}", &self.inner);
-            }
-        }
         MESSAGE_TX.get().map(|tx| tx.send(self));
     }
 }
 
-pub(super) struct Notifications {
+pub struct Notifications {
     message_rx: mpsc::Receiver<Message>,
     /// Remaining messages.
     messages: Vec<Message>,
 }
 
-impl Notifications {
-    /// Initialize the struct and setup the message senders
-    pub fn new() -> Self {
+impl Default for Notifications {
+    fn default() -> Self {
         let (tx, rx) = mpsc::channel();
         MESSAGE_TX.set(tx).expect("Should only initialize once");
         Self { message_rx: rx, messages: Vec::with_capacity(10) }
     }
-    pub fn show_ui(&mut self, ui: &mut Ui, dt: f64) {
+}
+
+impl Notifications {
+    pub fn show_ui(&mut self, ui: &mut Ui, dt: std::time::Duration) {
         self.messages.extend(self.message_rx.try_iter());
         if !self.messages.is_empty() {
             ui.request_repaint();
         }
         self.messages.iter_mut().enumerate().fold(42.0, |offset, (idx, msg)| {
-            msg.rem_secs -= dt as f32;
+            msg.rem_secs -= dt.as_secs_f32();
             let area = Area::new(ui.scope_id().with("notifications").with(idx))
                 .anchor(Align2::RIGHT_TOP, [-10.0, offset])
                 .order(Order::Foreground)
@@ -117,16 +103,12 @@ fn disp_msg(msg: &Message, ui: &mut Ui) {
             ui.label(WidgetText::from("Info:").color(Color32::LIGHT_BLUE));
             ui.label(&msg.inner);
         }
-        MessageKind::Warning => {
+        MessageKind::Warn => {
             ui.label(WidgetText::from("Warning:").color(Color32::ORANGE));
             ui.label(&msg.inner);
         }
         MessageKind::Error => {
             ui.label(WidgetText::from("Error:").color(Color32::RED));
-            ui.label(&msg.inner);
-        }
-        MessageKind::Success => {
-            ui.label(WidgetText::from("Success:").color(Color32::GREEN));
             ui.label(&msg.inner);
         }
         MessageKind::Custom(disp) => {

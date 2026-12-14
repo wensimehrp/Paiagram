@@ -4484,7 +4484,6 @@ dependencies = [
  "egui_extras",
  "egui_tiles",
  "either",
- "env_logger",
  "fontdb",
  "futures-channel",
  "git-version",
@@ -4499,6 +4498,7 @@ dependencies = [
  "paiagram-export",
  "paiagram-extensions",
  "paiagram-import",
+ "paiagram-log",
  "paiagram-rw",
  "paiagram-selection",
  "parking_lot",
@@ -4608,6 +4608,16 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec 2.0.0-rc.1",
+]
+
+[[package]]
+name = "paiagram-log"
+version = "0.2.1"
+dependencies = [
+ "eframe",
+ "egui",
+ "env_logger",
+ "log",
 ]
 
 [[package]]

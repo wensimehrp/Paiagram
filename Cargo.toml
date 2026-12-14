@@ -65,7 +65,7 @@ imbl = { version = "7.0.2", features = ["debug", "serde", "triomphe"] }
 itertools = "0.14.0"
 jiff = "1.0.0"
 krilla = "0.8.2"
-log = "0.4.34"
+log = { version = "0.4.34", features = ["kv"] }
 mimalloc = "0.1.52"
 nohash-hasher = "0.2.0"
 paiagram-core.path = "crates/paiagram-core"
@@ -73,6 +73,7 @@ paiagram-export.path = "crates/paiagram-export"
 paiagram-extensions.path = "crates/paiagram-extensions"
 paiagram-i18n.path = "crates/paiagram-i18n/"
 paiagram-import.path = "crates/paiagram-import"
+paiagram-log.path = "crates/paiagram-log"
 paiagram-oudia.path = "crates/paiagram-oudia"
 paiagram-rw.path = "crates/paiagram-rw"
 paiagram-selection.path = "crates/paiagram-selection"
@@ -154,6 +155,7 @@ iter_on_empty_collections = "warn"
 iter_on_single_items = "warn"
 iter_with_drain = "warn"
 pedantic = { level = "warn", priority = -1 }
+wildcard_imports = "allow"
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]

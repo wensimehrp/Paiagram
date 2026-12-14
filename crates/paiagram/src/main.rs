@@ -120,7 +120,7 @@ impl Arguments {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result<()> {
     paiagram::setup_emergency_save();
-    env_logger::init();
+    paiagram_log::init();
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Drawer")
@@ -148,7 +148,7 @@ fn main() {
     paiagram::setup_emergency_save();
 
     // Redirect `log` message to `console.log` and friends:
-    eframe::WebLogger::init(log::LevelFilter::Debug).ok();
+    paiagram_log::init();
 
     let web_options = eframe::WebOptions::default();
 
