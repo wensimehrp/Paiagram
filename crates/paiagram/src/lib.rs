@@ -9,6 +9,7 @@ mod emergency_save;
 mod font;
 mod human_time;
 mod load;
+mod notification;
 mod tiles;
 mod timer;
 mod trip_schedule_visual;
@@ -32,6 +33,7 @@ use ui_tiles::{TileViewer, UiTiles};
 pub use widgets::search::build_matcher;
 
 use crate::command_palette::CommandPalette;
+use crate::notification::Message;
 use crate::timer::GlobalTimer;
 
 #[derive(Default)]
@@ -67,6 +69,10 @@ pub fn show_ui(
         puffin::profile_scope!("top_panel");
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             Popup::menu(&ui.button("App")).show(|ui| {
+                #[cfg(debug_assertions)]
+                if ui.button("Send notification").clicked() {
+                    Message::info("Hi!").send();
+                }
                 if ui.add(Button::new("Command Palette").shortcut_text("Ctrl+P")).clicked() {
                     ui_state.command_palette.visible ^= true;
                 }
@@ -238,6 +244,7 @@ pub fn show_ui(
     egui::CentralPanel::default().frame(Frame::default().fill(ui.visuals().window_fill())).show(
         ui,
         |ui| {
+            app.notifications.show_ui(ui, delta_time.as_secs_f64());
             puffin::profile_scope!("tiles");
             let mut tile_viewer = TileViewer { app };
             ui_state.mus.tree.ui(&mut tile_viewer, ui);
