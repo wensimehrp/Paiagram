@@ -37,8 +37,6 @@ pub enum ImportType {
     Gtfs,
     /// Paiagram's .paia
     PaiagramPaia,
-    /// Paiagram's debug RON format
-    PaiagramRon,
     /// For debugging
     #[cfg(debug_assertions)]
     BuiltinOud2,
@@ -52,7 +50,6 @@ impl ImportType {
             Self::OuDiaSecond => &["oud2"],
             Self::Gtfs => &["zip"],
             Self::PaiagramPaia => &["paia"],
-            Self::PaiagramRon => &["ron"],
             #[cfg(debug_assertions)]
             Self::BuiltinOud2 => &[],
         }
@@ -76,7 +73,6 @@ pub fn make_world(
         ImportType::PaiagramPaia => {
             Ok(paiagram_core::SaveData::from_reader(data).map_err(io::Error::other)?.into_world())
         }
-        ImportType::PaiagramRon => todo!(),
         #[cfg(debug_assertions)]
         ImportType::BuiltinOud2 => oudia::parse_oudia(OudFileType::OuDiaSecond(include_str!(
             "../../paiagram-oudia/test/sample.oud2"

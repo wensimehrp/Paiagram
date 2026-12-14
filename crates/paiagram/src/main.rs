@@ -67,20 +67,12 @@ impl eframe::App for PaiagramApp {
         paiagram::show_ui(ui, &mut self.app, &mut self.ui_state, curr_time - self.prev_time);
         self.prev_time = curr_time;
     }
-    fn auto_save_interval(&self) -> core::time::Duration {
-        core::time::Duration::from_secs(60)
-    }
-    fn save(&mut self, _storage: &mut dyn eframe::Storage) {
-        if self.last_autosave.elapsed() < self.auto_save_interval() {
-            return;
+    fn logic(&mut self, _ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.last_autosave.elapsed() >= std::time::Duration::from_mins(5) {
+            SaveCategory::Autosave
+                .save(SaveData::from(self.app.world().clone()), self.app.file_write_tx.clone());
+            self.last_autosave = Instant::now();
         }
-        self.last_autosave = Instant::now();
-        // we call save but we don't write into the provided storage
-        SaveCategory::Autosave
-            .save(SaveData::from(self.app.world().clone()), self.app.file_write_tx.clone());
-    }
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.request_repaint_after(self.auto_save_interval());
     }
 }
 

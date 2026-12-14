@@ -18,7 +18,7 @@ categories = ["visualization"]
 [workspace.dependencies]
 anyhow = "1.0.104"
 arc-swap = "1.9.3"
-bitflags = "2.13.2"
+bitflags = { version = "2.13.2", features = ["serde"] }
 # WGSL data communication
 bytemuck = { version = "1.25.2", features = ["extern_crate_alloc"] }
 cbor4ii = { version = "1.2.3", features = ["serde1", "use_alloc", "use_std"] }
@@ -38,7 +38,6 @@ eframe = {
     "accesskit",
     "clipboard",
     "links",
-    "persistence",
     "system_fonts",
     "wayland",
     "web_screen_reader",
@@ -46,14 +45,7 @@ eframe = {
     "x11",
   ],
 }
-egui = {
-  version = "0.38.0",
-  features = [
-    "persistence",
-    "rayon",
-    "serde",
-  ]
-}
+egui = "0.38.0"
 egui_extras = "0.38.0"
 # Internationalization
 egui-i18n = { version = "0.2.0", features = ["fluent"] }
@@ -102,7 +94,6 @@ raptor = {
 rayon = "1.12.0"
 reqwest = "0.13.5"
 rfd = "0.17.2"
-ron = "0.12.3"
 rquickjs = { version = "0.14.0", features = ["macro", "parallel", "phf", "rust-alloc"] }
 rquickjs-serde = { git = "https://github.com/wensimehrp/rquickjs-serde.git", branch = "bigint" }
 rstar = "0.12.2"
