@@ -168,7 +168,7 @@ opt-level = 2
 # Enable more optimization in the release profile at the cost of compile time.
 [profile.release]
 opt-level = 2
-strip = "debuginfo"
+strip = true
 lto = "fat"
 panic = "abort"
 codegen-units = 1
