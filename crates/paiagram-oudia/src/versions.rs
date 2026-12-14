@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! # Version Representations
+//! # Versions and How to Use Version Tokens
 //!
 //! Both `.oud` and `.oud2` are long-standing formats that have stood the test of time. While `.oud`
 //! stopped evolving when OuDia development ended, OuDiaSecond is still regularly updated by its
@@ -50,12 +50,13 @@
 //!
 //! It's worth mentioning that, while the compile time checks are virtually free, this method
 //! doesn't come without any cost. You are forced to use getters and setters on fields that are
-//! already public, which could be pretty verbose - think of it as treating with a versioned
+//! already public, which could be pretty verbose - but think of it as treating with a versioned
 //! [`Option`] that extracts info at compile time.
 //!
 //! If you only ever want to read from a file and get its content regardless of the version, you
-//! can use the `into_latest` method on each IR struct to force convert the IR into the latest
-//! version. However, when you serialize your contents, **ALWAYS LOCK TO A SPECIFIC VERSION!**
+//! can use the [`Field::inner`] or [`Field::into_inner`] method on each field to skip version
+//! checks. Unfortunately, you might get garbage value in this case. A better option is to always
+//! lock to a specific version.
 
 use std::cmp::Ordering;
 use std::marker::PhantomData;
@@ -95,23 +96,6 @@ macro_rules! mk_versions {
     } => { // base case
         mk_versions!(@emit $num => $Version => $Abbrv => $s => $date => $link);
         pub type Latest = $Version;
-        #[derive(PartialEq, Eq, PartialOrd, Ord)]
-        pub enum OuDiaVersion {
-            $($EachVersion($EachVersion),)*
-            $Version($Version),
-        }
-        /// The parser does not know this version
-        pub struct UnknownVersion;
-        impl std::str::FromStr for OuDiaVersion {
-            type Err = UnknownVersion;
-            fn from_str(s: &str) -> Result<Self, Self::Err> {
-                match s {
-                    $($EachVersion::VERSION_STR => Ok(Self::$EachVersion($EachVersion)),)*
-                    $Version::VERSION_STR => Ok(Self::$Version($Version)),
-                    _ => Err(UnknownVersion)
-                }
-            }
-        }
 
         pub enum Versioned<T> {
             $($EachVersion(T),)*
@@ -129,6 +113,19 @@ macro_rules! mk_versions {
                 match self {
                     $(Self::$EachVersion(_) => $EachVersion::NUM,)*
                     Self::$Version(_) => $Version::NUM,
+                }
+            }
+        }
+
+        /// The parser does not know this version
+        pub struct UnknownVersion;
+        impl std::str::FromStr for Versioned<()> {
+            type Err = UnknownVersion;
+            fn from_str(s: &str) -> Result<Self, Self::Err> {
+                match s {
+                    $($EachVersion::VERSION_STR => Ok(Self::$EachVersion(())),)*
+                    $Version::VERSION_STR => Ok(Self::$Version(())),
+                    _ => Err(UnknownVersion)
                 }
             }
         }
@@ -241,47 +238,41 @@ impl<T, Since: Version, Until: Version> Field<T, Since, Until> {
         Self { inner, since: PhantomData, until: PhantomData }
     }
 
-    /// Force parse the field as the latest version.
-    ///
-    /// This might introduce unwanted effects, e.g., a deprecated field might pop up in this case.
-    /// However, it works well if you only need to query some fields.
-    pub fn into_latest(self) -> Field<T, Latest, Latest> {
-        self.into_version::<Latest>()
-    }
-
-    /// Pushes the field into a specific version
-    ///
-    /// This might introduce unwanted effects, e.g., a deprecated field might pop up in this case.
-    pub fn into_version<V: Version>(self) -> Field<T, V, V> {
-        Field::<T, V, V>::new(self.inner)
-    }
-
-    /// Get a reference of the field's data with the version token.
+    /// Get a reference of the field's data with a compile-time-checked version token.
     pub fn get<V: Version>(&self, _v: V) -> &T {
         const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
         &self.inner
     }
 
-    /// Get a mutable reference of the field's data with the version token.
+    /// Get a mutable reference of the field's data with a compile-time-checked version token.
     pub fn get_mut<V: Version>(&mut self, _v: V) -> &mut T {
         const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
         &mut self.inner
     }
 
+    /// Get a reference of the field's data with a runtime-checked version token.
+    pub fn get_at(&self, v: &Versioned<()>) -> Option<&T> {
+        (Since::NUM..=Until::NUM).contains(&v.num()).then_some(&self.inner)
+    }
+
+    /// Get a mutable reference of the field's data with a runtime-checked version token.
+    pub fn get_mut_at(&mut self, v: &Versioned<()>) -> Option<&mut T> {
+        (Since::NUM..=Until::NUM).contains(&v.num()).then_some(&mut self.inner)
+    }
+
+    /// Access the field without checking the version token.
+    pub fn inner(&self) -> &T {
+        &self.inner
+    }
+
+    /// Consume the field without checking the version token.
+    pub fn into_inner(self) -> T {
+        self.inner
+    }
+
     /// Get a mutable reference of the field's data. Does not check the version token.
     pub(crate) fn get_mut_unchecked(&mut self) -> &mut T {
         &mut self.inner
-    }
-
-    /// Set the field's data and discard the return value
-    pub fn set<V: Version>(&mut self, v: V, data: T) {
-        *self.get_mut::<V>(v) = data
-    }
-
-    /// Replace the field's data with new data and return the original value;
-    pub fn replace<V: Version>(&mut self, v: V, data: T) -> T {
-        const { assert!(is_in_range::<Since, Until, V>(), invalid_version_hint!()) };
-        std::mem::replace(self.get_mut::<V>(v), data)
     }
 }
 

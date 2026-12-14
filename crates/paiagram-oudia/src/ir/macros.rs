@@ -111,19 +111,18 @@ macro_rules! new_ir {
             $($acc)*
             $first_key => {
                 for (_, span, val) in new_ir!(@iter_path $node $AcsMode $($rest_key),*) {
-                    let parsed = $parse_fn(val)?;
-                    new_ir!(@match_inner $ret parsed $fld_name $FldMode)
+                    new_ir!(@match_inner $ret $fld_name $FldMode $parse_fn(val)?)
                 }
             }
         ] $($rest)*)
     };
     (@iter_path $node:ident Pair $($key:literal),*) => {
-        std::iter::once($node)$(.query_all($key))*.filter_map(Ast::pair)
+        std::iter::once($node)$(.query_all($key))*.filter_map($crate::Ast::pair)
     };
     (@iter_path $node:ident Object $($key:literal),*) => {
-        once($node)$(.query_all($key))*.filter_map(Ast::object)
+        std::iter::once($node)$(.query_all($key))*.filter_map($crate::Ast::object)
     };
-    (@match_inner $ret:ident $parsed:ident $fld_name:ident Ident) => { if $fld_name {
+    (@match_inner $ret:ident $fld_name:ident Ident $parsed:expr) => { if $fld_name {
         *$ret.$fld_name.get_mut_unchecked() = $parsed;
         $fld_name = false;
     }};
@@ -131,7 +130,7 @@ macro_rules! new_ir {
     (@finalize_ident $fld_name:ident Ident $Since:ident..=$Until:ident $version_num:ident) => {
         if $fld_name && ($Since::NUM..=$Until::NUM).contains(&$version_num) { return Err(()); }
     };
-    (@finalize_ident $fld_name:ident $Other:ident $Since:ident..$Until:ident) => { };
+    (@finalize_ident $fld_name:ident $Other:ident $Since:ident..=$Until:ident) => { };
 }
 
 use crate::versions::*;
@@ -422,3 +421,4 @@ macro_rules! ir_enum {
 
 pub(crate) use ir;
 pub(crate) use ir_enum;
+pub(crate) use new_ir;
