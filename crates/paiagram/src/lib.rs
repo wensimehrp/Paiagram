@@ -42,7 +42,7 @@ pub struct UiState {
 }
 
 enum UiCommand {
-    OpenOrFocus(UiTile, Option<TileId>),
+    OpenOrFocus(UiTile, Option<TileId>, Option<Box<dyn FnOnce(&mut UiTile)>>),
 }
 
 pub fn show_ui(

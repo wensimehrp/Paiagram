@@ -14,7 +14,7 @@ use crate::tiles::trip::TripTile;
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceClassesTile {
     #[serde(skip)]
-    selected_class: Option<ServiceClassKey>,
+    pub selected_class: Option<ServiceClassKey>,
 }
 
 impl PartialEq for ServiceClassesTile {
@@ -131,7 +131,7 @@ impl Tile for ServiceClassesTile {
                 })
             });
             if let Some(tile) = scroll_area.inner {
-                app.open_or_focus(tile);
+                app.open_or_focus(tile, None, None);
             }
         });
     }

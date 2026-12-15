@@ -78,7 +78,7 @@ impl super::Tile for IntervalsTile {
                         continue;
                     };
                     if ui.button(trip.name.as_str()).clicked() {
-                        app.open_or_focus(TripTile::new(*trip_key));
+                        app.open_or_focus(TripTile::new(*trip_key), None, None);
                     }
                 }
             });

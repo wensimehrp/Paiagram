@@ -1,6 +1,6 @@
 use ecow::EcoString;
 use egui::*;
-use paiagram_core::{RouteKey, StationKey, TripKey};
+use paiagram_core::{RouteKey, ServiceClassKey, StationKey, TripKey};
 use paiagram_i18n::tr;
 
 use super::UiTile;
@@ -22,6 +22,7 @@ enum MatchedType {
     Station(StationKey),
     Trip(TripKey),
     Tile(fn() -> UiTile),
+    ServiceClass(ServiceClassKey),
     LoadOuDiaSecond,
 }
 
@@ -96,11 +97,13 @@ impl CommandPalette {
             ("Load OuDiaSecond".into(),      MatchedType::LoadOuDiaSecond),
         ];
 
+        #[rustfmt::skip]
         let candidates_iter = panel_info
             .into_iter()
             .chain(app.trips.iter().map(|(k, v)| (v.name.clone(), MatchedType::Trip(*k))))
             .chain(app.stations.iter().map(|(k, v)| (v.name.clone(), MatchedType::Station(*k))))
-            .chain(app.routes.iter().map(|(k, v)| (v.name.clone(), MatchedType::Route(*k))));
+            .chain(app.routes.iter().map(|(k, v)| (v.name.clone(), MatchedType::Route(*k))))
+            .chain(app.service_classes.iter().map(|(k, v)| (v.name.clone(), MatchedType::ServiceClass(*k))),);
 
         if text_response.changed() {
             self.matched.clear();
@@ -117,17 +120,24 @@ impl CommandPalette {
             return;
         };
 
-        if let Some(tile) = match item {
-            MatchedType::Route(k) => Some(UiTile::Marey(MareyTile::new(k))),
+        if let Some((tile, callback)) = match item {
+            MatchedType::Route(k) => Some((UiTile::Marey(MareyTile::new(k)), None)),
             MatchedType::Station(_k) => None,
-            MatchedType::Trip(k) => Some(UiTile::Trip(TripTile::new(k))),
-            MatchedType::Tile(f) => Some(f()),
+            MatchedType::Trip(k) => Some((UiTile::Trip(TripTile::new(k)), None)),
+            MatchedType::Tile(f) => Some((f(), None)),
+            MatchedType::ServiceClass(key) => Some((
+                UiTile::ServiceClasses(ServiceClassesTile::default()),
+                Some(Box::new(move |tile: &mut UiTile| {
+                    let UiTile::ServiceClasses(tile) = tile else { return };
+                    tile.selected_class = Some(key)
+                }) as _),
+            )),
             MatchedType::LoadOuDiaSecond => {
                 // TODO
                 None
             }
         } {
-            app.open_or_focus(tile);
+            app.open_or_focus(tile, None, callback);
         }
         self.clear();
     }

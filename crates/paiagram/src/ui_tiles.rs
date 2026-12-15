@@ -16,17 +16,30 @@ pub struct UiTiles {
 }
 
 impl UiTiles {
-    pub fn open_or_focus(&mut self, tile: UiTile, open_in: Option<TileId>) {
+    pub fn open_or_focus(
+        &mut self,
+        mut tile: UiTile,
+        open_in: Option<TileId>,
+        callback: Option<Box<dyn FnOnce(&mut UiTile)>>,
+    ) {
         let _tile_id = if let Some(tile_id) = self.tree.tiles.find_pane(&tile) {
             // Tile already exists -> focus the tile.
             self.tree.make_active(|id, _| id == tile_id);
             self.tree.set_visible(tile_id, true);
+            if let Some(callback) = callback
+                && let Some(EguiTile::Pane(pane)) = self.tree.tiles.get_mut(tile_id)
+            {
+                callback(pane);
+            }
             tile_id
         } else if let Some(container_id) = open_in
             && let Some(EguiTile::Container(container)) = self.tree.tiles.get(container_id)
             && container.kind() == ContainerKind::Tabs
         {
             // Tile does not exist -> Add the tile to the specified tab group.
+            if let Some(callback) = callback {
+                callback(&mut tile);
+            }
             let new_id = self.tree.tiles.insert_pane(tile);
             if let Some(EguiTile::Container(container)) = self.tree.tiles.get_mut(container_id) {
                 container.add_child(new_id);
@@ -35,6 +48,9 @@ impl UiTiles {
             new_id
         } else {
             // Tile does not exist; didn't specify a tab group -> Add tile to current focused group.
+            if let Some(callback) = callback {
+                callback(&mut tile);
+            }
             self.push_to_focused_leaf(tile)
         };
     }
@@ -252,11 +268,11 @@ impl<'a> TileViewer<'a> {
         ];
         for (text, tile) in tiles {
             if ui.button(text).clicked() {
-                self.app.open_or_focus_in(tile(), open_in);
+                self.app.open_or_focus(tile(), Some(open_in), None);
             }
         }
         if self.app.preferences.dev_mode && ui.button("Profiler").clicked() {
-            self.app.open_or_focus_in(ProfilerTile, open_in);
+            self.app.open_or_focus(ProfilerTile, Some(open_in), None);
         }
         ScrollArea::vertical().show_rows(
             ui,
@@ -266,10 +282,14 @@ impl<'a> TileViewer<'a> {
                 for (route_key, info) in &self.app.routes.skip(range.start).take(range.count()) {
                     ui.menu_button(info.name.as_str(), |ui| {
                         if ui.button("Graph").clicked() {
-                            self.app.open_or_focus_in(MareyTile::new(*route_key), open_in);
+                            self.app.open_or_focus(MareyTile::new(*route_key), Some(open_in), None);
                         }
                         if ui.button("Route Timetable").clicked() {
-                            self.app.open_or_focus_in(RouteTimetableTile::new(*route_key), open_in);
+                            self.app.open_or_focus(
+                                RouteTimetableTile::new(*route_key),
+                                Some(open_in),
+                                None,
+                            );
                         }
                     });
                 }

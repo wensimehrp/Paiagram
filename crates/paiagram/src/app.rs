@@ -156,7 +156,9 @@ impl App {
         self.source.begin_frame();
         for cmd in self.ui_command_rx.try_iter() {
             match cmd {
-                UiCommand::OpenOrFocus(tile, tile_id) => mus.open_or_focus(tile, tile_id),
+                UiCommand::OpenOrFocus(tile, tile_id, callback) => {
+                    mus.open_or_focus(tile, tile_id, callback)
+                }
             }
         }
         for result in self.file_write_rx.try_iter() {
@@ -211,11 +213,12 @@ impl App {
             .unwrap();
     }
     /// Open or focus a tile. Shortcut for most tile-opening operations
-    pub(crate) fn open_or_focus(&self, tile: impl Into<UiTile>) {
-        self.send_ui_cmd(UiCommand::OpenOrFocus(tile.into(), None));
-    }
-
-    pub(crate) fn open_or_focus_in(&self, tile: impl Into<UiTile>, open_in: TileId) {
-        self.send_ui_cmd(UiCommand::OpenOrFocus(tile.into(), Some(open_in)));
+    pub(crate) fn open_or_focus(
+        &self,
+        tile: impl Into<UiTile>,
+        open_in: Option<TileId>,
+        callback: Option<Box<dyn FnOnce(&mut UiTile)>>,
+    ) {
+        self.send_ui_cmd(UiCommand::OpenOrFocus(tile.into(), open_in, callback));
     }
 }
