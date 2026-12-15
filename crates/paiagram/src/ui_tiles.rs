@@ -103,13 +103,11 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
     }
     fn pane_ui(&mut self, ui: &mut Ui, _tile_id: TileId, tile: &mut UiTile) -> UiResponse {
         for_all_tiles!(tile, t, t.main_display(self.app, ui));
-        let stroke = ui.visuals().noninteractive().bg_stroke;
-        ui.painter().hline(
-            ui.clip_rect().x_range(),
-            ui.clip_rect().top() + stroke.width / 2.0,
-            stroke,
-        );
         UiResponse::None
+    }
+
+    fn resize_stroke(&self, ui: &Ui, resize_id: Id, resize_state: HighlightState) -> Stroke {
+        ui.resize_line_stroke(resize_id, resize_state, ui.visuals().noninteractive().bg_stroke)
     }
 
     fn tab_ui(
@@ -129,7 +127,7 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
         // measure the sizes...
         let galley = text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, font_id);
 
-        let x_margin = self.tab_title_spacing(ui.visuals());
+        let x_margin = 15.0;
 
         let button_width = galley.size().x
             + 2.0 * x_margin
@@ -149,13 +147,17 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
             WidgetInfo::selected(Role::Button, ui.is_enabled(), state.active, galley.text())
         });
 
+        let stroke = ui.visuals().noninteractive().bg_stroke;
+        let bg_color = self.tab_bg_color(ui.visuals(), tiles, tile_id, state);
+        ui.painter().rect_filled(tab_rect, 0.0, bg_color);
+        ui.painter().vline(tab_rect.right() - stroke.width / 2.0, tab_rect.y_range(), stroke);
+        if !state.active {
+            let y = tab_rect.bottom() - stroke.width / 2.0;
+            ui.painter().hline(tab_rect.x_range(), y, stroke);
+        }
+
         // Show a gap when dragged
         if ui.is_rect_visible(tab_rect) && !state.is_being_dragged {
-            let bg_color = self.tab_bg_color(ui.visuals(), tiles, tile_id, state);
-            let stroke = ui.visuals().noninteractive().bg_stroke;
-            ui.painter().rect_filled(tab_rect, 0.0, bg_color);
-            ui.painter().vline(tab_rect.left() + stroke.width / 2.0, tab_rect.y_range(), stroke);
-
             // Prepare title's text for rendering
             let text_color = self.tab_text_color(ui.visuals(), tiles, tile_id, state);
             let text_position = egui::Align2::LEFT_CENTER
@@ -230,8 +232,12 @@ impl<'w> Behavior<UiTile> for TileViewer<'w> {
         _tabs: &egui_tiles::Tabs,
     ) {
         let stroke = ui.visuals().noninteractive().bg_stroke;
-        let x = ui.available_rect_before_wrap().left();
-        ui.painter().vline(x + stroke.width / 2.0, ui.max_rect().y_range(), stroke);
+        let y = ui.available_rect_before_wrap().bottom();
+        ui.painter().hline(
+            ui.available_rect_before_wrap().x_range(),
+            y - stroke.width / 2.0,
+            stroke,
+        );
         ui.add_space(5.0);
         ui.spacing_mut().button_padding = Vec2::ZERO;
         let resp = ui.add_sized(
