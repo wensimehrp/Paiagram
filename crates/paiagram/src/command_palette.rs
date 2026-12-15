@@ -1,5 +1,5 @@
 use ecow::EcoString;
-use egui::{Context, Key, Modifiers, NumExt, Stroke, Ui};
+use egui::*;
 use paiagram_core::{RouteKey, StationKey, TripKey};
 use paiagram_i18n::tr;
 
@@ -34,48 +34,48 @@ impl CommandPalette {
     }
     pub(crate) fn show(&mut self, ctx: &Context, app: &mut App) {
         puffin::profile_function!();
-        self.visible |= ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::P));
-        self.visible &= !ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::P)) {
+            self.visible.toggle();
+        }
         if !self.visible {
+            self.clear();
             return;
+        }
+        if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.visible = false;
         }
 
         let screen_rect = ctx.content_rect();
-        let width = 300.0;
+        let width = 400.0.at_most(screen_rect.width());
         let max_height = 320.0.at_most(screen_rect.height());
 
-        egui::Window::new("Command Palette")
-            .fixed_pos(screen_rect.center() - 0.5 * max_height * egui::Vec2::Y)
+        Window::new("Command Palette")
+            .fixed_pos(screen_rect.center() - 0.5 * max_height * Vec2::Y)
             .fixed_size([width, max_height])
-            .pivot(egui::Align2::CENTER_TOP)
+            .pivot(Align2::CENTER_TOP)
             .resizable(false)
             .scroll(false)
             .title_bar(false)
+            .frame(Frame::NONE)
             .show(ctx, |ui| {
-                egui::Frame::new().inner_margin(2).show(ui, |ui| self.window_content_ui(ui, app));
-                ui.painter().rect_stroke(
-                    ui.min_rect(),
-                    0,
-                    Stroke::new(1.0, egui::Color32::RED),
-                    egui::StrokeKind::Middle,
-                );
-
+                Frame::window(ui.style())
+                    .inner_margin(4)
+                    .corner_radius(ui.visuals().widgets.active.corner_radius + 4)
+                    .show(ui, |ui| self.window_content_ui(ui, app));
                 if self.visible
                     && let Some(Some(click_pos)) =
                         ui.input(|r| r.pointer.any_click().then_some(r.pointer.interact_pos()))
                     && !ui.min_rect().contains(click_pos)
                 {
-                    self.visible ^= true;
+                    self.visible.toggle();
                 };
             });
     }
 
     fn window_content_ui(&mut self, ui: &mut Ui, app: &mut App) {
-        puffin::profile_function!();
-        // query a bunch of stuff from the ECS, then throw them in
         let enter_pressed = ui.input_mut(|i| i.consume_key(Default::default(), Key::Enter));
         let text_response = ui.add(
-            egui::TextEdit::singleline(&mut self.query)
+            TextEdit::singleline(&mut self.query)
                 .desired_width(f32::INFINITY)
                 .lock_focus(true)
                 .hint_text("Perform an action..."),
@@ -93,7 +93,7 @@ impl CommandPalette {
             (tr!("tile-start").into(),       MatchedType::Tile(|| UiTile::Start(StartTile::default())),),
             (tr!("tile-config").into(),      MatchedType::Tile(|| UiTile::Config(ConfigTile)),),
             (tr!("tile-graph").into(),       MatchedType::Tile(|| UiTile::Map(MapTile::default()))),
-            ("Load OuDiaSecond".into(),     MatchedType::LoadOuDiaSecond),
+            ("Load OuDiaSecond".into(),      MatchedType::LoadOuDiaSecond),
         ];
 
         let candidates_iter = panel_info
@@ -109,13 +109,14 @@ impl CommandPalette {
             self.matched.extend(extender)
         }
 
-        let Some(item) = egui::ScrollArea::vertical()
+        let Some(item) = ScrollArea::vertical()
             .auto_shrink([false, true])
             .show(ui, |ui| self.alternatives_ui(ui, enter_pressed, scroll_to_selected_alternative))
             .inner
         else {
             return;
         };
+
         if let Some(tile) = match item {
             MatchedType::Route(k) => Some(UiTile::Marey(MareyTile::new(k))),
             MatchedType::Station(_k) => None,
@@ -142,14 +143,14 @@ impl CommandPalette {
         scroll_to_selected_alternative |=
             ui.input(|i| i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::ArrowDown));
 
-        let item_height = 16.0;
+        let item_height = 24.0;
         let mut num_alternatives: usize = 0;
 
         for (i, (name, matched_type)) in self.matched.iter().enumerate() {
             let selected = i == self.selected_alternative;
             let response = ui.add_sized(
-                egui::vec2(ui.available_width(), item_height),
-                egui::Button::new(name.as_str()).right_text(match matched_type {
+                vec2(ui.available_width(), item_height),
+                Button::new(name.as_str()).right_text(match matched_type {
                     MatchedType::Route(_) => "(Route)",
                     MatchedType::Station(_) => "(Station)",
                     MatchedType::Trip(_) => "(Trip)",
@@ -163,7 +164,7 @@ impl CommandPalette {
             if selected {
                 ui.painter().rect_filled(
                     response.rect.expand(1.0),
-                    2,
+                    ui.visuals().widgets.active.corner_radius,
                     ui.visuals().selection.bg_fill.gamma_multiply(0.5),
                 );
 
