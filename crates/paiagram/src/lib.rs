@@ -17,6 +17,7 @@ mod widgets;
 
 pub use app::App;
 use egui::*;
+use egui_tiles::TileId;
 pub use emergency_save::setup_emergency_save;
 use log::info;
 use paiagram_core::ImportMode;
@@ -41,7 +42,7 @@ pub struct UiState {
 }
 
 enum UiCommand {
-    OpenOrFocus(UiTile),
+    OpenOrFocus(UiTile, Option<TileId>),
 }
 
 pub fn show_ui(
