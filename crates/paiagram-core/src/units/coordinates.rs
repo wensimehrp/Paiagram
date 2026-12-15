@@ -84,11 +84,9 @@ impl CoordType {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Flat => "XY, Flat Projection",
-            Self::Wgs(WgsProjection::Mercator) => "WGS84, projected via Web Mercator",
-            Self::Wgs(WgsProjection::GcjAndMercator) => {
-                "WGS84, converted to GCJ-02 and projected via Web Mercator"
-            }
+            Self::Flat => "XY Flat Projection",
+            Self::Wgs(WgsProjection::Mercator) => "WGS84 via Web Mercator",
+            Self::Wgs(WgsProjection::GcjAndMercator) => "WGS84 Web Mercator (via GCJ-02)",
         }
     }
 
