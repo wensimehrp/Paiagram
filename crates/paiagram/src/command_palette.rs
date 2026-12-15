@@ -1,12 +1,12 @@
 use ecow::EcoString;
 use egui::{Context, Key, Modifiers, NumExt, Stroke, Ui};
-use egui_i18n::tr;
 use paiagram_core::{RouteKey, StationKey, TripKey};
+use paiagram_i18n::tr;
 
 use super::UiTile;
+use crate::App;
 use crate::tiles::all_tiles::*;
 use crate::widgets::search::build_matcher;
-use crate::App;
 
 #[derive(Default)]
 pub(crate) struct CommandPalette {
@@ -91,7 +91,7 @@ impl CommandPalette {
         #[rustfmt::skip]
         let panel_info: [(EcoString, MatchedType); 4] = [
             (tr!("tile-start").into(),       MatchedType::Tile(|| UiTile::Start(StartTile::default())),),
-            (tr!("tile-settings").into(),    MatchedType::Tile(|| UiTile::Config(ConfigTile)),),
+            (tr!("tile-config").into(),      MatchedType::Tile(|| UiTile::Config(ConfigTile)),),
             (tr!("tile-graph").into(),       MatchedType::Tile(|| UiTile::Map(MapTile::default()))),
             ("Load OuDiaSecond".into(),     MatchedType::LoadOuDiaSecond),
         ];

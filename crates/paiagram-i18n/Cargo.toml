@@ -12,7 +12,10 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-fluent = "0.17.0"
+i18n-embed.workspace = true
+i18n-embed-fl.workspace = true
+paste.workspace = true
+rust-embed.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,5 @@
+fallback_language = "en-CA"
+
+[fluent]
+assets_dir = "locales"
+domain = "paiagram"

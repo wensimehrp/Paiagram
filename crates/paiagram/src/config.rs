@@ -6,74 +6,12 @@ use std::sync::Arc;
 use egui::{ScrollArea, *};
 use log::info;
 use paiagram_core::time::TDuration;
+use paiagram_i18n::AppLanguage;
 use parking_lot::Mutex;
 
 use crate::font::{FONT_DATABASE, load_default_font, load_font_to_egui};
 use crate::widgets::DurationDragValue;
 use crate::widgets::search::search;
-
-/// Create the language definitions. See the call site in the source code for details.
-macro_rules! make_lang {
-    {
-        $($lang_code:expr, $native_name:expr;)*
-    } => { paste::paste! {
-        /// The language of the application.
-        #[derive(PartialEq, Clone, Copy)]
-        pub enum AppLanguage { $(
-            #[doc = $native_name]
-            [<$lang_code:camel>],
-        )* }
-        impl std::fmt::Display for AppLanguage {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                write!(f, "{}", self.lang_code())
-            }
-        }
-        impl AppLanguage {
-            fn lang_code(&self) -> &str {
-                match *self {
-                    $(Self::[<$lang_code:camel>] => $lang_code, )*
-                }
-            }
-            fn native_name(&self) -> &str {
-                match *self {
-                    $(Self::[<$lang_code:camel>] => $native_name, )*
-                }
-            }
-            pub fn init() {
-                $(
-                    let content = include_str!(concat!(
-                        "../../paiagram-i18n/locales/",
-                        $lang_code,
-                        ".ftl",
-                    ));
-                    egui_i18n::load_translations_from_text($lang_code, content).unwrap_or_else(|e| panic!("{} {:?}", $lang_code, e));
-                )*
-                egui_i18n::set_language(Self::EnCa.lang_code());
-                egui_i18n::set_fallback(Self::EnCa.lang_code());
-                info!("Loaded translations");
-            }
-            const ALL: &[AppLanguage] = &[
-                $( AppLanguage::[<$lang_code:camel>], )*
-            ];
-        }
-    }};
-}
-
-make_lang! {
-    "en-CA", "English (Canada)";
-    "zh-Hans", "简体中文";
-    // "zh-Hans-x-japanese-railway", "简体中文（日本交通术语）";
-    // "zh-Hans-x-en-CA-transliteration", "森普勒费艾德柴尼斯（喀内迪安英格利什特兰斯勒特勒申）";
-    "zh-Hant", "繁體中文";
-    // "zh-Latn-x-pinyin", "Zhongwen (Pinyin)";
-    "ja-JP", "日本語";
-}
-
-impl Default for AppLanguage {
-    fn default() -> Self {
-        Self::EnCa
-    }
-}
 
 pub(crate) struct Preferences {
     pub dev_mode: bool,
@@ -84,7 +22,8 @@ pub(crate) struct Preferences {
 
 impl Preferences {
     pub fn new(ctx: &egui::Context) -> Self {
-        AppLanguage::init();
+        paiagram_i18n::init().expect("failed to load translations");
+        info!("Loaded translations");
         let font_name = Arc::new(Mutex::new(String::new()));
         let ret = Self {
             theme_preference: ThemePreference::default(),
@@ -123,13 +62,19 @@ impl egui::Widget for &mut Preferences {
                                 .selectable_value(&mut self.language, *lang, lang.native_name())
                                 .changed()
                             {
-                                egui_i18n::set_language(lang.lang_code());
+                                if let Err(error) = paiagram_i18n::set_language(*lang) {
+                                    log::error!("Failed to set language: {error}");
+                                }
                             }
                         }
                     });
                 ui.end_row();
                 ui.weak("(Language code)");
-                ui.label(self.language.lang_code());
+                ui.label(if self.language == AppLanguage::Auto {
+                    paiagram_i18n::current_language().to_string()
+                } else {
+                    self.language.lang_code().to_string()
+                });
                 ui.end_row();
                 ui.label("Dark mode");
                 ComboBox::from_id_salt("Dark mode")

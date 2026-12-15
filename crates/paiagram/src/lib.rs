@@ -16,14 +16,14 @@ mod ui_tiles;
 mod widgets;
 
 pub use app::App;
-pub use config::AppLanguage;
 use egui::*;
-use egui_i18n::tr;
 pub use emergency_save::setup_emergency_save;
 use log::info;
 use paiagram_core::ImportMode;
 use paiagram_core::time::TimetableTime;
 use paiagram_export::{ExportGtfs, ExportOuDia};
+pub use paiagram_i18n::AppLanguage;
+use paiagram_i18n::tr;
 use paiagram_import::ImportType;
 use paiagram_rw::ExportObject;
 use rfd::AsyncFileDialog;
