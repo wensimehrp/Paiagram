@@ -73,6 +73,7 @@ impl super::Tile for RouteTimetableTile {
             }
             if ui.button("Sort").clicked() {
                 self.cache.sort(&[
+                    SortMethod::InterpDepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
                     SortMethod::DepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
                     SortMethod::FirstStationRow(SortOrder::SmallerFirst),
                     SortMethod::EarliestDepTime(SortOrder::SmallerFirst),
