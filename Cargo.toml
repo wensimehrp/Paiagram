@@ -62,7 +62,7 @@ i18n-embed-fl = "0.10.1"
 ib-matcher = { version = "0.4.5", features = ["pinyin", "romaji"] }
 idb = "0.6.5"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
-imbl = { version = "7.0.2", features = ["debug", "serde", "triomphe"] }
+imbl = { version = "7.1.0", features = ["debug", "serde", "triomphe"] }
 itertools = "0.14.0"
 jiff = "1.0.0"
 krilla = "0.8.2"
