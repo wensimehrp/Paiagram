@@ -66,12 +66,20 @@ pub fn show_ui(
 
     Panel::top("top panel").exact_size(32.0).show(ui, |ui| {
         puffin::profile_scope!("top_panel");
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             Popup::menu(&ui.button("App")).show(|ui| {
                 #[cfg(debug_assertions)]
-                if ui.button("Send notification").clicked() {
-                    info!(ui = true; "Hi!");
-                }
+                ui.menu_button("Send notification", |ui| {
+                    if ui.button("info").clicked() {
+                        log::info!(ui = true; "Hi!");
+                    }
+                    if ui.button("warn").clicked() {
+                        log::warn!(ui = true; "Hi!");
+                    }
+                    if ui.button("error").clicked() {
+                        log::error!(ui = true; "Hi!");
+                    }
+                });
                 if ui.add(Button::new("Command Palette").shortcut_text("Ctrl+P")).clicked() {
                     ui_state.command_palette.visible ^= true;
                 }
@@ -91,7 +99,7 @@ pub fn show_ui(
                         _ => {
                             let is_fullscreen =
                                 ui.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                            ui.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!is_fullscreen));
+                            ui.send_viewport_cmd(ViewportCommand::Fullscreen(!is_fullscreen));
                         }
                     }
                 }
@@ -172,7 +180,7 @@ pub fn show_ui(
                     ui.ctx().open_url(OpenUrl::new_tab("./license.html"));
                 }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.menu_button("History", |ui| {
                     ScrollArea::vertical().show_rows(
                         ui,
@@ -208,14 +216,14 @@ pub fn show_ui(
             let mut time = TimetableTime(timer.seconds() as i32);
             ui.add_enabled(
                 !timer.sync_to_real_time,
-                egui::Checkbox::new(&mut timer.animation_playing, ""),
+                Checkbox::new(&mut timer.animation_playing, ""),
             );
             let time_response = ui.add(DragValue::new(&mut time));
             ui.add_enabled(
                 !timer.sync_to_real_time,
-                egui::DragValue::new(&mut timer.animation_speed).fixed_decimals(1).suffix("×"),
+                DragValue::new(&mut timer.animation_speed).fixed_decimals(1).suffix("×"),
             );
-            egui::Popup::menu(&time_response).show(|ui| {
+            Popup::menu(&time_response).show(|ui| {
                 ui.checkbox(&mut timer.sync_to_real_time, tr!("menu-sync-system-clock"));
             });
             if !timer.sync_to_real_time
@@ -240,7 +248,7 @@ pub fn show_ui(
             }
         })
     });
-    egui::CentralPanel::default().frame(Frame::default().fill(ui.visuals().window_fill())).show(
+    CentralPanel::default().frame(Frame::default().fill(ui.visuals().window_fill())).show(
         ui,
         |ui| {
             app.notifications.show_ui(ui, delta_time);

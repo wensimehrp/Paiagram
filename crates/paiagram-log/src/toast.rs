@@ -52,7 +52,7 @@ impl Message {
     }
     #[must_use]
     pub fn with_dur_secs(self, dur: f32) -> Self {
-        Self { rem_secs: dur, ..self }
+        Self { total_secs: dur, rem_secs: dur, ..self }
     }
     /// Send the message; display it on screen.
     /// Silently drops the error message if the receiver is uninitialized (rare) or disconnected
@@ -111,21 +111,22 @@ impl Notifications {
 }
 
 fn disp_msg(msg: &Message, ui: &mut Ui) {
-    match &msg.kind {
-        MessageKind::Info => {
-            ui.label(WidgetText::from("Info:").color(Color32::LIGHT_BLUE));
-            ui.label(&msg.inner);
-        }
-        MessageKind::Warn => {
-            ui.label(WidgetText::from("Warning:").color(Color32::ORANGE));
-            ui.label(&msg.inner);
-        }
-        MessageKind::Error => {
-            ui.label(WidgetText::from("Error:").color(Color32::RED));
-            ui.label(&msg.inner);
-        }
+    let (label, color) = match &msg.kind {
+        MessageKind::Info => ("Info", Color32::LIGHT_BLUE),
+        MessageKind::Warn => ("Warning", Color32::ORANGE),
+        MessageKind::Error => ("Error", Color32::RED),
         MessageKind::Custom(disp) => {
             disp.show_ui(ui);
+            return;
         }
-    }
+    };
+
+    ui.horizontal_top(|ui| {
+        ui.label(RichText::new("●").color(color));
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.label(RichText::new(label).color(color).strong());
+            ui.add(Label::new(&msg.inner).wrap());
+        });
+    });
 }
