@@ -35,13 +35,16 @@ build-user-docs:
 watch-wasm-app: build-fonts
     trunk --config ./crates/paiagram serve --public-url .
 
+# CARGO_PROFILE_RELEASE_STRIP=false prevents rustc from stripping the compiled binary
+# See https://github.com/wasm-bindgen/wasm-bindgen/pull/5382 for details
+
 watch-release-wasm-app: build-fonts
-    trunk --config ./crates/paiagram serve --release --public-url .
+    CARGO_PROFILE_RELEASE_STRIP=false trunk --config ./crates/paiagram serve --release --public-url .
 
 # Build wasm binary
 build-wasm-app: build-fonts
     rm -rf dist
-    trunk \
+    CARGO_PROFILE_RELEASE_STRIP=false trunk \
         --config ./crates/paiagram \
         build --release \
         -d $PWD/dist --public-url .
