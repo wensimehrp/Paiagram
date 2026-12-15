@@ -84,44 +84,40 @@ impl<'a> walkers::Plugin for MapPlugin<'a> {
 fn main_display(tile: &mut MapTile, app: &mut App, ui: &mut Ui) {
     puffin::profile_function!();
     let viewport = ui.available_size();
-    let tile_window = Window::new("foo bar")
-        .id(ui.scope_id().with("foo bar"))
-        .auto_sized()
-        .title_bar(false)
-        .fixed_pos(ui.clip_rect().shrink(8.0).right_top())
-        .pivot(Align2::RIGHT_TOP);
     let mut coord_type = app.world().graph.coord_type;
-    tile_window.show(ui.ctx(), |ui| {
-        if ui.button("Auto layout").clicked() {
-            app.auto_layout();
-            // Coordinates changed, so refit the viewport on the next frame.
-            tile.map_memory = None;
-        }
-        if ui.button("Center viewport").clicked()
-            && let Some(map_memory) = tile.map_memory.as_mut()
-        {
-            *map_memory = viewport::fit_viewport_to_nodes(app, viewport);
-        }
-        ComboBox::from_id_salt("coordinate type and projection")
-            .selected_text(coord_type.name())
-            .truncate()
-            .show_ui(ui, |ui| {
-                for option in CoordType::ALL {
-                    if ui.selectable_value(&mut coord_type, *option, option.name()).changed() {
-                        let _ = app.mutate(|mut world| {
-                            world.graph.coord_type = *option;
-                            Ok(world)
-                        });
-                        // Both the tile source and the fitted viewport follow the projection.
-                        tile.tiles = None;
-                        tile.map_memory = None;
+    Panel::top("map top panel").show(ui, |ui| {
+        ui.horizontal(|ui| {
+            if ui.button("Auto layout").clicked() {
+                app.auto_layout();
+                // Coordinates changed, so refit the viewport on the next frame.
+                tile.map_memory = None;
+            }
+            if ui.button("Center viewport").clicked()
+                && let Some(map_memory) = tile.map_memory.as_mut()
+            {
+                *map_memory = viewport::fit_viewport_to_nodes(app, viewport);
+            }
+            ComboBox::from_id_salt("coordinate type and projection")
+                .selected_text(coord_type.name())
+                .truncate()
+                .show_ui(ui, |ui| {
+                    for option in CoordType::ALL {
+                        if ui.selectable_value(&mut coord_type, *option, option.name()).changed() {
+                            let _ = app.mutate(|mut world| {
+                                world.graph.coord_type = *option;
+                                Ok(world)
+                            });
+                            // Both the tile source and the fitted viewport follow the projection.
+                            tile.tiles = None;
+                            tile.map_memory = None;
+                        }
                     }
-                }
+                });
+            ui.label({
+                let zoom = tile.map_memory.as_ref().map_or(0.0, |mem| mem.zoom());
+                format!("{:.3}", zoom)
             });
-        ui.label({
-            let zoom = tile.map_memory.as_ref().map_or(0.0, |mem| mem.zoom());
-            format!("{:.3}", zoom)
-        });
+        })
     });
     let coord_type = app.world().graph.coord_type;
     let is_autonavi = matches!(coord_type, CoordType::Wgs(WgsProjection::GcjAndMercator));
@@ -149,5 +145,7 @@ fn main_display(tile: &mut MapTile, app: &mut App, ui: &mut Ui) {
     )
     .with_projection(&projection)
     .with_plugin(MapPlugin { app, trip_icon });
-    ui.add(map);
+    CentralPanel::no_frame().show(ui, |ui| {
+        ui.add(map);
+    });
 }

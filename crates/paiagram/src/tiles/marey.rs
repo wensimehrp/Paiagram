@@ -213,41 +213,40 @@ impl Tile for MareyTile {
             ui.centered_and_justified(|ui| ui.heading("Route does not exist"));
             return;
         };
-        let window = Window::new("123")
-            .id(ui.scope_id().with("123"))
-            .auto_sized()
-            .title_bar(false)
-            .fixed_pos(ui.clip_rect().shrink(8.0).right_top())
-            .pivot(Align2::RIGHT_TOP);
-        window.show(ui.ctx(), |ui: &mut Ui| {
-            if ui.button("Export PDF").clicked() {
-                let fonts = ui.fonts(|fonts| {
-                    let mut ret = Vec::new();
-                    let defs = fonts.definitions();
-                    if let Some(names) = defs.families.get(&egui::FontFamily::Proportional) {
-                        for name in names {
-                            let blob = &defs.font_data[name].font;
-                            let bytes: &[u8] = (**blob).as_ref();
-                            ret.push(std::borrow::Cow::Owned(bytes.to_vec()))
+        Panel::top("marey top panel").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Export PDF").clicked() {
+                    let fonts = ui.fonts(|fonts| {
+                        let mut ret = Vec::new();
+                        let defs = fonts.definitions();
+                        if let Some(names) = defs.families.get(&egui::FontFamily::Proportional) {
+                            for name in names {
+                                let blob = &defs.font_data[name].font;
+                                let bytes: &[u8] = (**blob).as_ref();
+                                ret.push(std::borrow::Cow::Owned(bytes.to_vec()))
+                            }
                         }
+                        ret
+                    });
+                    paiagram_export::ExportGraphy {
+                        world: app.world().clone(),
+                        route: self.key,
+                        cache: self.cache.clone(),
+                        format: GraphyFormat::Pdf,
+                        fonts,
                     }
-                    ret
-                });
-                paiagram_export::ExportGraphy {
-                    world: app.world().clone(),
-                    route: self.key,
-                    cache: self.cache.clone(),
-                    format: GraphyFormat::Pdf,
-                    fonts,
+                    .write_via_interface(app.file_write_tx.clone());
                 }
-                .write_via_interface(app.file_write_tx.clone());
-            }
-            ui.checkbox(&mut self.sync_viewport_to_clock, "Sync viewport to clock");
+                ui.checkbox(&mut self.sync_viewport_to_clock, "Sync viewport to clock");
+            });
         });
-        Frame::canvas(ui.style())
-            .inner_margin(Margin::ZERO)
-            .outer_margin(Margin::ZERO)
-            .stroke(Stroke::NONE)
+        CentralPanel::no_frame()
+            .frame(
+                Frame::canvas(ui.style())
+                    .inner_margin(Margin::ZERO)
+                    .outer_margin(Margin::ZERO)
+                    .stroke(Stroke::NONE),
+            )
             .show(ui, |ui| {
                 main_display(self, app, ui);
             });

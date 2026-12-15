@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use egui::*;
 use paiagram_core::trip::TravelMode;
 use paiagram_core::{
@@ -6,8 +8,8 @@ use paiagram_core::{
 use serde::{Deserialize, Serialize};
 
 use super::Tile;
-use crate::tiles::trip::TripTile;
 use crate::App;
+use crate::tiles::trip::TripTile;
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceClassesTile {
@@ -25,13 +27,13 @@ impl Tile for ServiceClassesTile {
     const NAME: &'static str = "Service Classes";
     fn main_display(&mut self, app: &mut App, ui: &mut Ui) {
         puffin::profile_function!();
-        let mut class_trip_count = ServiceClassKeyHashMap::default();
-        for (_, trip) in &app.trips {
-            let Some(service_class_key) = trip.service_class else {
-                return;
-            };
-            *class_trip_count.entry(service_class_key).or_insert(0usize) += 1usize;
-        }
+        let class_trip_count = app.trips.iter().fold(
+            HashMap::with_capacity(app.service_classes.len()),
+            |mut map, (_, trip)| {
+                *map.entry(trip.service_class).or_insert(0) += 1;
+                map
+            },
+        );
         Panel::left("service classes left panel").show(ui, |ui| {
             puffin::profile_scope!("service_class_list");
             let spacing = ui.spacing().interact_size.y;
@@ -49,7 +51,7 @@ impl Tile for ServiceClassesTile {
                                 stroke_atom,
                                 name_atom.atom_grow(true).atom_shrink(true),
                                 class_trip_count
-                                    .get(&sc_key)
+                                    .get(&Some(sc_key))
                                     .copied()
                                     .unwrap_or(0)
                                     .to_string()

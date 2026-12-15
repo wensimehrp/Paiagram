@@ -58,29 +58,31 @@ impl super::Tile for RouteTimetableTile {
 
         let mut new_intervals = route.intervals.clone();
 
-        ui.horizontal(|ui| {
-            puffin::profile_scope!("timetable_toolbar");
-            if ui.button("refresh cache").clicked() {
-                self.cache = route.intervals.populate_route_timetable(app);
-            }
-            if ui.button("Export .csv").clicked() {
-                ExportRouteTimetable {
-                    route_key: self.route_key,
-                    world: app.world().clone(),
-                    is_outbound: !self.show_inbound,
+        Panel::top("route timetable top panel").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                puffin::profile_scope!("timetable_toolbar");
+                if ui.button("refresh cache").clicked() {
+                    self.cache = route.intervals.populate_route_timetable(app);
                 }
-                .write_via_interface(app.file_write_tx.clone());
-            }
-            if ui.button("Sort").clicked() {
-                self.cache.sort(&[
-                    SortMethod::InterpDepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
-                    SortMethod::DepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
-                    SortMethod::FirstStationRow(SortOrder::SmallerFirst),
-                    SortMethod::EarliestDepTime(SortOrder::SmallerFirst),
-                ]);
-            }
-            ui.checkbox(&mut self.show_estimates, "Show estimates");
-            ui.checkbox(&mut self.show_inbound, "Show Inbound");
+                if ui.button("Export .csv").clicked() {
+                    ExportRouteTimetable {
+                        route_key: self.route_key,
+                        world: app.world().clone(),
+                        is_outbound: !self.show_inbound,
+                    }
+                    .write_via_interface(app.file_write_tx.clone());
+                }
+                if ui.button("Sort").clicked() {
+                    self.cache.sort(&[
+                        SortMethod::InterpDepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
+                        SortMethod::DepTimeAtNthBusiestAnchor(0, SortOrder::SmallerFirst),
+                        SortMethod::FirstStationRow(SortOrder::SmallerFirst),
+                        SortMethod::EarliestDepTime(SortOrder::SmallerFirst),
+                    ]);
+                }
+                ui.checkbox(&mut self.show_estimates, "Show estimates");
+                ui.checkbox(&mut self.show_inbound, "Show Inbound");
+            });
         });
 
         let cell_size: Vec2 = vec2(50.0, 20.0);
