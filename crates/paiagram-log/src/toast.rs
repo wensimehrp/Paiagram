@@ -9,6 +9,8 @@ static MESSAGE_TX: OnceLock<mpsc::Sender<Message>> = OnceLock::new();
 pub struct Message {
     /// The message's content.
     inner: String,
+    /// How long will it be displayed on screen?
+    total_secs: f32,
     /// Remaining seconds to display the message
     rem_secs: f32,
     kind: MessageKind,
@@ -29,23 +31,24 @@ pub trait CustomMessage: Send + 'static {
 impl Message {
     const MSG_LENGTH_SECS: f32 = 5.0;
     pub fn new(kind: MessageKind, msg: &impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind }
-    }
-    pub fn info(msg: &impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Info }
-    }
-    pub fn warning(msg: &impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Warn }
-    }
-    pub fn error(msg: &impl ToString) -> Self {
-        Self { inner: msg.to_string(), rem_secs: Self::MSG_LENGTH_SECS, kind: MessageKind::Error }
-    }
-    pub fn custom(msg: &impl ToString, disp: impl CustomMessage) -> Self {
         Self {
             inner: msg.to_string(),
+            total_secs: Self::MSG_LENGTH_SECS,
             rem_secs: Self::MSG_LENGTH_SECS,
-            kind: MessageKind::Custom(Box::new(disp)),
+            kind,
         }
+    }
+    pub fn info(msg: &impl ToString) -> Self {
+        Self::new(MessageKind::Info, msg)
+    }
+    pub fn warn(msg: &impl ToString) -> Self {
+        Self::new(MessageKind::Warn, msg)
+    }
+    pub fn error(msg: &impl ToString) -> Self {
+        Self::new(MessageKind::Error, msg)
+    }
+    pub fn custom(msg: &impl ToString, disp: impl CustomMessage) -> Self {
+        Self::new(MessageKind::Custom(Box::new(disp)), msg)
     }
     #[must_use]
     pub fn with_dur_secs(self, dur: f32) -> Self {
@@ -75,6 +78,8 @@ impl Default for Notifications {
 }
 
 impl Notifications {
+    /// Display the toast. Part of the implementation is from
+    /// https://github.com/urholaukkarinen/egui-toast/blob/main/src/lib.rs
     pub fn show_ui(&mut self, ui: &mut Ui, dt: std::time::Duration) {
         self.messages.extend(self.message_rx.try_iter());
         if !self.messages.is_empty() {
@@ -86,10 +91,18 @@ impl Notifications {
                 .anchor(Align2::RIGHT_TOP, [-10.0, offset])
                 .order(Order::Foreground)
                 .show(ui, |ui| {
-                    Frame::window(ui.style()).inner_margin(10.0).show(ui, |ui| {
+                    let frame = Frame::window(ui.style()).inner_margin(10.0).show(ui, |ui| {
                         ui.set_width(200.0);
                         disp_msg(msg, ui);
                     });
+                    let mut r = frame.response.rect;
+                    r.set_top(r.bottom() - 2.0);
+                    r.set_right(r.left() + r.width() * msg.rem_secs / msg.total_secs);
+                    ui.painter().rect_filled(
+                        r,
+                        ui.visuals().window_corner_radius,
+                        ui.visuals().text_color(),
+                    );
                 });
             offset + area.response.rect.height() + 10.0
         });

@@ -155,7 +155,7 @@ iter_on_empty_collections = "warn"
 iter_on_single_items = "warn"
 iter_with_drain = "warn"
 pedantic = { level = "warn", priority = -1 }
-wildcard_imports = "allow"
+wildcard_imports = "allow"  # Prelude and egui imports specifically
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]
