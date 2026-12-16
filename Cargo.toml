@@ -57,15 +57,19 @@ fdg-sim = "0.9.1"
 fontdb = "0.24.0"
 futures-channel = "0.3.34"
 git-version = "0.3.9"
-gtfs-structures = { version = "0.50.1", default-features = false }
+gtfs-structures = {
+  git = "https://github.com/rust-transit/gtfs-structure",
+  rev = "065574fc81cdcff95a3dfa7a1514db631dfdd120",
+  default-features = false,
+}
 i18n-embed = { version = "0.16.0", features = ["desktop-requester", "fluent-system", "web-sys-requester"] }
 i18n-embed-fl = "0.10.1"
 ib-matcher = { version = "0.4.5", default-features = false, features = ["perf", "pinyin", "romaji", "std", "unicode"] }
 idb = "0.6.5"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 imbl = { version = "7.1.0", features = ["debug", "serde", "triomphe"] }
-itertools = "0.14.0"
-jiff = "1.0.0"
+itertools = "0.15.0"
+jiff = "1.1.0"
 krilla = { git = "https://github.com/LaurenzV/krilla", branch = "main" }
 log = { version = "0.4.34", features = ["kv"] }
 mimalloc = "0.1.52"

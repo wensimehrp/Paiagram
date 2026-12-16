@@ -1834,7 +1834,7 @@ dependencies = [
  "anstream",
  "anstyle",
  "env_filter",
- "jiff 1.1.1",
+ "jiff",
  "log",
 ]
 
@@ -2592,24 +2592,22 @@ dependencies = [
 
 [[package]]
 name = "gtfs-structures"
-version = "0.50.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95c0e383d0d856d15be5225905e5fef8b044cd3c8235071cb54cb1a2b7c0678d"
+version = "0.52.0"
+source = "git+https://github.com/rust-transit/gtfs-structure?rev=065574fc81cdcff95a3dfa7a1514db631dfdd120#065574fc81cdcff95a3dfa7a1514db631dfdd120"
 dependencies = [
  "base16ct",
  "bytes",
  "csv",
  "derive_more",
  "digest-io",
- "itertools 0.14.0",
- "jiff 0.2.46",
+ "jiff",
  "rgb",
  "serde",
  "serde_derive",
  "sha2 0.11.3",
  "thiserror 2.0.21",
  "web-time",
- "zip 8.6.0",
+ "zip",
 ]
 
 [[package]]
@@ -3358,26 +3356,12 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jiff"
-version = "0.2.46"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f"
-dependencies = [
- "jiff-core 0.1.8",
- "jiff-static 0.2.46",
- "log",
- "portable-atomic",
- "portable-atomic-util",
- "serde_core",
-]
-
-[[package]]
-name = "jiff"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
- "jiff-core 1.1.1",
- "jiff-static 1.1.1",
+ "jiff-core",
+ "jiff-static",
  "jiff-tzdb-platform",
  "js-sys",
  "log",
@@ -3386,15 +3370,6 @@ dependencies = [
  "serde_core",
  "wasm-bindgen",
  "windows-link 0.2.1",
-]
-
-[[package]]
-name = "jiff-core"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e599b80292e597019b8b3e392de3f4bea2959ddfb8c7dff60e035e9e311a2c1b"
-dependencies = [
- "log",
 ]
 
 [[package]]
@@ -3408,23 +3383,11 @@ dependencies = [
 
 [[package]]
 name = "jiff-static"
-version = "0.2.46"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba"
-dependencies = [
- "jiff-core 0.1.8",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "jiff-static"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
 dependencies = [
- "jiff-core 1.1.1",
+ "jiff-core",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -4577,8 +4540,8 @@ dependencies = [
  "ib-matcher",
  "image",
  "imbl",
- "itertools 0.14.0",
- "jiff 1.1.1",
+ "itertools 0.15.0",
+ "jiff",
  "log",
  "mimalloc",
  "paiagram-core",
@@ -4624,7 +4587,7 @@ dependencies = [
  "egui",
  "fdg-sim",
  "imbl",
- "itertools 0.14.0",
+ "itertools 0.15.0",
  "log",
  "nohash-hasher",
  "paiagram-rw",
@@ -4651,7 +4614,7 @@ dependencies = [
  "paiagram-core",
  "paiagram-oudia",
  "paiagram-rw",
- "zip 9.9.0",
+ "zip",
 ]
 
 [[package]]
@@ -4687,7 +4650,7 @@ dependencies = [
  "ecow",
  "egui",
  "gtfs-structures",
- "itertools 0.14.0",
+ "itertools 0.15.0",
  "log",
  "paiagram-core",
  "paiagram-oudia",
@@ -4741,7 +4704,7 @@ dependencies = [
  "directories",
  "futures-channel",
  "idb",
- "jiff 1.1.1",
+ "jiff",
  "log",
  "rayon",
  "rfd",
@@ -6966,12 +6929,6 @@ dependencies = [
 
 [[package]]
 name = "typed-path"
-version = "0.12.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54ec2755506471f54baf5e4bb5499d8e510cc1caf271270e778a736bd2d7336c"
-
-[[package]]
-name = "typed-path"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
@@ -8495,20 +8452,6 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "8.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
-dependencies = [
- "crc32fast",
- "flate2",
- "indexmap",
- "memchr",
- "typed-path 0.12.4",
- "zopfli",
-]
-
-[[package]]
-name = "zip"
 version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
@@ -8521,7 +8464,7 @@ dependencies = [
  "libc",
  "memchr",
  "nix",
- "typed-path 0.13.0",
+ "typed-path",
  "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
