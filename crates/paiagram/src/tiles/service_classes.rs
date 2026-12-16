@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use egui::*;
 use paiagram_core::trip::TravelMode;
 use paiagram_core::{
-    Key, ServiceClass, ServiceClassCache, ServiceClassKey, ServiceClassKeyHashMap, Wfc,
+    Key, Memo, MemoMapExt, ServiceClass, ServiceClassCache, ServiceClassKey, StrokeStyle,
 };
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +14,9 @@ use crate::tiles::trip::TripTile;
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub(crate) struct ServiceClassesTile {
     #[serde(skip)]
-    pub selected_class: Option<ServiceClassKey>,
+    pub selected: Option<ServiceClassKey>,
+    #[serde(skip)]
+    edit_buf: Option<String>,
 }
 
 impl PartialEq for ServiceClassesTile {
@@ -34,24 +36,51 @@ impl Tile for ServiceClassesTile {
                 map
             },
         );
+
         Panel::left("service classes left panel").show(ui, |ui| {
             puffin::profile_scope!("service_class_list");
             let spacing = ui.spacing().interact_size.y;
-            let rows = app.service_classes.len();
+            let rows = app.service_classes.len() + 1;
             let scroll_area = ScrollArea::vertical().auto_shrink(false);
+            ui.with_layout(Layout::top_down_justified(Align::Center), |ui| {
+                if let Some(new_class_buf) = self.edit_buf.as_mut() {
+                    ui.text_edit_singleline(new_class_buf);
+                    let resp = ui.button("Finish");
+                    if !resp.clicked() {
+                        return;
+                    }
+                    if new_class_buf.is_empty() {
+                        self.edit_buf = None;
+                        return;
+                    }
+                    let _ = app.mutate(|mut world| {
+                        world.service_classes.insert_new(
+                            ServiceClassKey::new(),
+                            ServiceClass {
+                                name: new_class_buf.clone().into(),
+                                style: StrokeStyle::default(),
+                            },
+                        );
+                        Ok(world)
+                    });
+                    self.edit_buf = None;
+                } else if ui.button("New Service Class").clicked() {
+                    self.edit_buf = Some(String::with_capacity(20));
+                }
+            });
             scroll_area.show_rows(ui, spacing, rows, |ui, row_range| {
                 let entries =
                     app.service_classes.iter().skip(row_range.start).take(row_range.count());
-                let show_entries = |ui: &mut Ui, selected| {
-                    entries.fold(selected, |selected, (&sc_key, service_class)| {
+                ui.with_layout(Layout::top_down_justified(egui::Align::Min), |ui| {
+                    self.selected = entries.fold(self.selected, |state, (&key, service_class)| {
                         let (stroke_atom, name_atom) = service_class_button_atoms(service_class);
                         Button::selectable(
-                            selected == Some(sc_key),
+                            state == Some(key),
                             (
                                 stroke_atom,
                                 name_atom.atom_grow(true).atom_shrink(true),
                                 class_trip_count
-                                    .get(&Some(sc_key))
+                                    .get(&Some(key))
                                     .copied()
                                     .unwrap_or(0)
                                     .to_string()
@@ -61,20 +90,16 @@ impl Tile for ServiceClassesTile {
                         .truncate()
                         .atom_ui(ui)
                         .clicked()
-                        .then_some(sc_key)
-                        .or(selected)
+                        .then_some(key)
+                        .or(state)
                     })
-                };
-                self.selected_class = ui
-                    .with_layout(Layout::top_down_justified(egui::Align::Min), |ui| {
-                        show_entries(ui, self.selected_class)
-                    })
-                    .inner;
+                });
             });
         });
+
         CentralPanel::default_margins().show(ui, |ui| {
             puffin::profile_scope!("service_class_details");
-            let Some(selected_class_key) = self.selected_class else {
+            let Some(selected_class_key) = self.selected else {
                 ui.centered_and_justified(|ui| ui.heading("Nothing focused"));
                 return;
             };
@@ -138,7 +163,7 @@ impl Tile for ServiceClassesTile {
 }
 
 pub fn service_class_button_atoms<'a>(
-    service_class: &'a Wfc<ServiceClass, ServiceClassCache>,
+    service_class: &'a Memo<ServiceClass, ServiceClassCache>,
 ) -> (Atom<'a>, Atom<'a>) {
     let service_class_str = service_class.name.as_str();
     let stroke_atom = Atom::paint([35.0, 15.0], |ui, args| {

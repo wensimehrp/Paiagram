@@ -129,7 +129,7 @@ impl CommandPalette {
                 UiTile::ServiceClasses(ServiceClassesTile::default()),
                 Some(Box::new(move |tile: &mut UiTile| {
                     let UiTile::ServiceClasses(tile) = tile else { return };
-                    tile.selected_class = Some(key)
+                    tile.selected = Some(key)
                 }) as _),
             )),
             MatchedType::LoadOuDiaSecond => {
