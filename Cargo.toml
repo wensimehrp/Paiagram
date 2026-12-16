@@ -32,7 +32,8 @@ directories = "6.0.0"
 ecow = "0.3.1"
 # egui stuff
 eframe = {
-  version = "0.38.0",
+  git = "https://github.com/wensimehrp/egui",
+  rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71",
   default-features = false,
   features = [
     "accesskit",
@@ -45,8 +46,8 @@ eframe = {
     "x11",
   ],
 }
-egui = "0.38.0"
-egui_extras = "0.38.0"
+egui = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
+egui_extras = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
 # Internationalization
 egui_tiles = "0.19.0"
 either = "1.19.0"
@@ -65,7 +66,7 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 imbl = { version = "7.1.0", features = ["debug", "serde", "triomphe"] }
 itertools = "0.14.0"
 jiff = "1.0.0"
-krilla = "0.8.2"
+krilla = { git = "https://github.com/LaurenzV/krilla", branch = "main" }
 log = { version = "0.4.34", features = ["kv"] }
 mimalloc = "0.1.52"
 nohash-hasher = "0.2.0"
@@ -180,4 +181,9 @@ panic = "abort"
 codegen-units = 1
 
 [patch.crates-io]
+# Unify transitive crates.io consumers of egui (walkers, egui_tiles, puffin_egui) with the workspace git pin.
+ecolor = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
+egui = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
+egui_extras = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
+emath = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
 puffin = { git = "https://github.com/wensimehrp/puffin", rev = "091e8a3eff0de2ee2e47e23e8b3a79adc7e70776", features = ["web"] }
