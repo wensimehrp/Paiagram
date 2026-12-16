@@ -22,8 +22,8 @@ use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
 use paiagram_core::time::TimetableTime;
 use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use paiagram_core::{
-    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
-    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
+    Coord, Interval, IntervalDirection, IntervalKey, MemoMapExt, Node, NodeKey, Route, RouteKey,
+    ServiceClass, ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, World,
 };
 use smallvec::SmallVec;
 
@@ -57,7 +57,7 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
                 .filter(|s| s.longitude.is_some() && s.latitude.is_some())
                 .map_or_else(|| stop_lonlat(stop), |s| stop_lonlat(s));
             let key = StationKey::new();
-            world.stations.insert(key, Wfc::new(Station { name: name.to_eco_string(), pos }));
+            world.stations.insert_new(key, Station { name: name.to_eco_string(), pos });
             key
         });
 
@@ -82,16 +82,10 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .clone()
             .or_else(|| route.long_name.clone())
             .unwrap_or_else(|| route_id.clone());
-        world.service_classes.insert(
-            key,
-            Wfc::new(ServiceClass {
-                name: name.to_eco_string(),
-                style: StrokeStyle {
-                    color: Color32::from_rgb(color.r, color.g, color.b),
-                    width: 1,
-                },
-            }),
-        );
+        world.service_classes.insert_new(key, ServiceClass {
+            name: name.to_eco_string(),
+            style: StrokeStyle { color: Color32::from_rgb(color.r, color.g, color.b), width: 1 },
+        });
         route_classes.insert(route_id.clone(), key);
     }
 
@@ -115,14 +109,11 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
                 continue;
             }
             // whoops I forgot to set up nodes
-            world.graph.insert_interval(
-                IntervalKey::new(a, b),
-                Wfc::new(Interval {
-                    intermediate_nodes: EcoVec::new(),
-                    length: None,
-                    direction: IntervalDirection::Both,
-                }),
-            );
+            world.graph.insert_interval(IntervalKey::new(a, b), Interval {
+                intermediate_nodes: EcoVec::new(),
+                length: None,
+                direction: IntervalDirection::Both,
+            });
         }
 
         let intervals = trip
@@ -139,13 +130,10 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .clone()
             .or_else(|| route.long_name.clone())
             .unwrap_or_else(|| route_id.clone());
-        world.routes.insert(
-            RouteKey::new(),
-            Wfc::new(Route {
-                name: name.to_eco_string(),
-                intervals: RouteIntervals::new(intervals),
-            }),
-        );
+        world.routes.insert_new(RouteKey::new(), Route {
+            name: name.to_eco_string(),
+            intervals: RouteIntervals::new(intervals),
+        });
     }
 
     // 5. Trips.
@@ -178,15 +166,12 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
             .clone()
             .or_else(|| trip.trip_headsign.clone())
             .unwrap_or_else(|| trip_id.clone());
-        world.trips.insert(
-            TripKey::new(),
-            Wfc::new(Trip {
-                name: name.to_eco_string(),
-                schedule: TripSchedule::new(entries),
-                service_class: route_classes.get(&trip.route_id).copied(),
-                vehicles: SmallVec::new(),
-            }),
-        );
+        world.trips.insert_new(TripKey::new(), Trip {
+            name: name.to_eco_string(),
+            schedule: TripSchedule::new(entries),
+            service_class: route_classes.get(&trip.route_id).copied(),
+            vehicles: SmallVec::new(),
+        });
     }
 
     Ok(world)

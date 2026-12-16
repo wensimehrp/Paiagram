@@ -1,9 +1,9 @@
 use std::iter;
 
-use super::{Interval, IntervalCache, Wfc};
+use super::{Interval, IntervalCache, Memo};
 use crate::{Coord, CoordType, Distance};
 
-impl Wfc<Interval, IntervalCache> {
+impl Memo<Interval, IntervalCache> {
     pub fn positions(&self) -> impl DoubleEndedIterator<Item = Coord> {
         iter::once(self.cache.hi_coor)
             .chain(self.intermediate_nodes.iter().copied())

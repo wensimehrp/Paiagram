@@ -13,9 +13,9 @@ use paiagram_core::time::{TTime, TimetableTime};
 use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use paiagram_core::units::distance::Distance;
 use paiagram_core::{
-    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
-    ServiceClassKey, Station as PaiagramStation, StationKey, StrokeStyle, Trip as PaiagramTrip,
-    TripKey, Wfc, World,
+    Coord, Interval, IntervalDirection, IntervalKey, MemoMapExt, Node, NodeKey, Route, RouteKey,
+    ServiceClass, ServiceClassKey, Station as PaiagramStation, StationKey, StrokeStyle,
+    Trip as PaiagramTrip, TripKey, World,
 };
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
@@ -143,13 +143,10 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
         );
         let key = ServiceClassKey::new();
         service_class_map.insert(name, key);
-        world.service_classes.insert(
-            key,
-            Wfc::new(ServiceClass {
-                name: name.to_eco_string(),
-                style: StrokeStyle { color: Color32::from_rgb(r, g, b), width: 1 },
-            }),
-        );
+        world.service_classes.insert_new(key, ServiceClass {
+            name: name.to_eco_string(),
+            style: StrokeStyle { color: Color32::from_rgb(r, g, b), width: 1 },
+        });
     }
     for line in [&root.line].into_iter().chain(root.lines.iter()) {
         let mut route_intervals = EcoVec::with_capacity(line.stations.len());
@@ -167,17 +164,14 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
                 interval.milestone = Some(Distance::from_km(station.distance_km));
                 interval
             });
-            world.stations.insert(stn_key, Wfc::new(stn_info));
+            world.stations.insert_new(stn_key, stn_info);
             world.graph.insert_node(node_key, node_info);
             station_node_map.insert(&station.name, node_key);
         }
-        world.routes.insert(
-            RouteKey::new(),
-            Wfc::new(Route {
-                name: line.name.to_eco_string(),
-                intervals: RouteIntervals::new(route_intervals),
-            }),
-        );
+        world.routes.insert_new(RouteKey::new(), Route {
+            name: line.name.to_eco_string(),
+            intervals: RouteIntervals::new(route_intervals),
+        });
     }
     for line in [&root.line].into_iter().chain(root.lines.iter()) {
         for ((prev_stn, &prev_key), (curr_stn, &curr_key)) in line
@@ -188,14 +182,11 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
         {
             let length = curr_stn.distance_km - prev_stn.distance_km;
             let length = Distance::from_km(length).0;
-            world.graph.insert_interval(
-                IntervalKey::new(prev_key, curr_key),
-                Wfc::new(Interval {
-                    intermediate_nodes: EcoVec::new(),
-                    length: NonZeroU32::new(length as u32),
-                    direction: IntervalDirection::Both,
-                }),
-            );
+            world.graph.insert_interval(IntervalKey::new(prev_key, curr_key), Interval {
+                intermediate_nodes: EcoVec::new(),
+                length: NonZeroU32::new(length as u32),
+                direction: IntervalDirection::Both,
+            });
         }
     }
     for trip in root.trips {
@@ -226,15 +217,12 @@ pub(super) fn parse_pyetgr(data: &[u8]) -> Option<World> {
                 TEntry { node, arr_or_pass, dep, id: TEntryId::new() }
             })
             .collect();
-        world.trips.insert(
-            TripKey::new(),
-            Wfc::new(PaiagramTrip {
-                name: trip.trip_number[0].to_eco_string(),
-                schedule: TripSchedule::new(entries),
-                service_class: service_class_map.get(&*trip.service_class).copied(),
-                vehicles: SmallVec::new(),
-            }),
-        );
+        world.trips.insert_new(TripKey::new(), PaiagramTrip {
+            name: trip.trip_number[0].to_eco_string(),
+            schedule: TripSchedule::new(entries),
+            service_class: service_class_map.get(&*trip.service_class).copied(),
+            vehicles: SmallVec::new(),
+        });
     }
     Some(world)
 }

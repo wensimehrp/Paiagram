@@ -5,7 +5,9 @@ use imbl::ordmap::DiffItem;
 use paiagram_core::route::{MareyCache, MareyCoord};
 use paiagram_core::time::{Tick, TimetableTime};
 use paiagram_core::trip::{TEntry, TEntryId, TEstimate, TravelMode, TripSchedule};
-use paiagram_core::{CanvasLength, Route, RouteCache, RouteKey, Trip, TripKey, Wfc, World};
+use paiagram_core::{
+    CanvasLength, Memo, MemoMapExt, Route, RouteCache, RouteKey, Trip, TripKey, World,
+};
 use paiagram_export::GraphyFormat;
 use paiagram_rw::ExportObject;
 use serde::{Deserialize, Serialize};
@@ -82,7 +84,7 @@ impl MareyTile {
     fn update_cache<'world>(
         &mut self,
         curr_world: &'world World,
-    ) -> Option<&'world Wfc<Route, RouteCache>> {
+    ) -> Option<&'world Memo<Route, RouteCache>> {
         puffin::profile_function!();
         let curr_route = curr_world.routes.get(&self.key)?;
         // TODO: reuse MareyCache
@@ -429,15 +431,12 @@ fn main_display(tile: &mut MareyTile, app: &mut App, ui: &mut Ui) {
             let id = TEntryId::new();
             let new_entry = TEntry { node: *node, arr_or_pass: TravelMode::At(t), dep: None, id };
             let _ = app.mutate(|mut world| {
-                world.trips.insert(
-                    trip_key,
-                    Wfc::new(Trip {
-                        name: "New Trip".into(),
-                        schedule: TripSchedule::new(eco_vec![new_entry]),
-                        service_class: None,
-                        vehicles: Default::default(),
-                    }),
-                );
+                world.trips.insert_new(trip_key, Trip {
+                    name: "New Trip".into(),
+                    schedule: TripSchedule::new(eco_vec![new_entry]),
+                    service_class: None,
+                    vehicles: Default::default(),
+                });
                 Ok(world)
             });
             app.selected_items = SelectedItems::TripExtension((trip_key, None));
@@ -617,7 +616,7 @@ fn paint_time_cursor(
     pointer_pos: Pos2,
     ui: &mut Ui,
     rect: Rect,
-    route: Wfc<Route, RouteCache>,
+    route: Memo<Route, RouteCache>,
     app: &App,
 ) {
     let stroke = Stroke::new(1.5, Color32::RED);

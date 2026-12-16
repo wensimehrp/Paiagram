@@ -2,7 +2,7 @@ use ecow::EcoVec;
 
 use crate::graph::Graph;
 use crate::trip::TripSchedule;
-use crate::{IntervalKey, Trip, Wfc, World};
+use crate::{IntervalKey, MemoMapExt, Trip, World};
 
 #[cfg(test)]
 mod tests;
@@ -32,13 +32,15 @@ impl World {
         for diff in self.vehicles.diff(&new.vehicles) {
             match diff {
                 Add(key, vehicle) => {
-                    ret.vehicles.insert(*key, fresh(vehicle));
+                    ret.vehicles.insert_new(*key, vehicle.data.clone());
                 }
                 Remove(key, _) => {
                     ret.vehicles.remove(key);
                 }
-                Update { old: (key, old), new: (_, new_vehicle) } => {
-                    ret.vehicles.insert(*key, updated(old, new_vehicle));
+                Update { old: (key, _), new: (_, new_vehicle) } => {
+                    if let Some(vehicle) = ret.vehicles.get_mut(key) {
+                        vehicle.data = new_vehicle.data.clone();
+                    }
                 }
             }
         }
@@ -46,13 +48,15 @@ impl World {
         for diff in self.stations.diff(&new.stations) {
             match diff {
                 Add(key, station) => {
-                    ret.stations.insert(*key, fresh(station));
+                    ret.stations.insert_new(*key, station.data.clone());
                 }
                 Remove(key, _) => {
                     ret.stations.remove(key);
                 }
-                Update { old: (key, old), new: (_, new_station) } => {
-                    ret.stations.insert(*key, updated(old, new_station));
+                Update { old: (key, _), new: (_, new_station) } => {
+                    if let Some(station) = ret.stations.get_mut(key) {
+                        station.data = new_station.data.clone();
+                    }
                 }
             }
         }
@@ -65,7 +69,7 @@ impl World {
                     if let Some(station) = ret.stations.get_mut(&node.parent) {
                         insert_sorted(&mut station.cache.nodes, node_key);
                     }
-                    ret.graph.nodes.insert(node_key, fresh(node));
+                    ret.graph.nodes.insert_new(node_key, node.data.clone());
                 }
                 Remove(node_key, node) => {
                     let node_key = *node_key;
@@ -84,7 +88,9 @@ impl World {
                             insert_sorted(&mut station.cache.nodes, node_key);
                         }
                     }
-                    ret.graph.nodes.insert(node_key, updated(old_node, new_node));
+                    if let Some(node) = ret.graph.nodes.get_mut(&node_key) {
+                        node.data = new_node.data.clone();
+                    }
                 }
             }
         }
@@ -93,13 +99,15 @@ impl World {
             spatial_dirty = true;
             match diff {
                 Add(key, interval) => {
-                    ret.graph.insert_interval(*key, fresh(interval));
+                    ret.graph.insert_interval(*key, interval.data.clone());
                 }
                 Remove(key, _) => {
                     ret.graph.remove_interval(key);
                 }
-                Update { old: (key, old), new: (_, new_interval) } => {
-                    ret.graph.insert_interval(*key, updated(old, new_interval));
+                Update { old: (key, _), new: (_, new_interval) } => {
+                    if let Some(interval) = ret.graph.intervals.get_mut(key) {
+                        interval.data = new_interval.data.clone();
+                    }
                 }
             }
         }
@@ -109,7 +117,7 @@ impl World {
             match diff {
                 Add(key, trip) => {
                     add_trip_to_caches(&mut ret, *key, trip, &new.graph);
-                    ret.trips.insert(*key, fresh(trip));
+                    ret.trips.insert_new(*key, trip.data.clone());
                 }
                 Remove(key, trip) => {
                     remove_trip_from_caches(&mut ret, *key, trip, &self.graph);
@@ -118,7 +126,9 @@ impl World {
                 Update { old: (key, old_trip), new: (_, new_trip) } => {
                     remove_trip_from_caches(&mut ret, *key, old_trip, &self.graph);
                     add_trip_to_caches(&mut ret, *key, new_trip, &new.graph);
-                    ret.trips.insert(*key, updated(old_trip, new_trip));
+                    if let Some(trip) = ret.trips.get_mut(key) {
+                        trip.data = new_trip.data.clone();
+                    }
                 }
             }
         }
@@ -126,13 +136,15 @@ impl World {
         for diff in self.service_classes.diff(&new.service_classes) {
             match diff {
                 Add(key, class) => {
-                    ret.service_classes.insert(*key, fresh(class));
+                    ret.service_classes.insert_new(*key, class.data.clone());
                 }
                 Remove(key, _) => {
                     ret.service_classes.remove(key);
                 }
-                Update { old: (key, old), new: (_, new_class) } => {
-                    ret.service_classes.insert(*key, updated(old, new_class));
+                Update { old: (key, _), new: (_, new_class) } => {
+                    if let Some(class) = ret.service_classes.get_mut(key) {
+                        class.data = new_class.data.clone();
+                    }
                 }
             }
         }
@@ -140,13 +152,15 @@ impl World {
         for diff in self.routes.diff(&new.routes) {
             match diff {
                 Add(key, route) => {
-                    ret.routes.insert(*key, fresh(route));
+                    ret.routes.insert_new(*key, route.data.clone());
                 }
                 Remove(key, _) => {
                     ret.routes.remove(key);
                 }
-                Update { old: (key, old), new: (_, new_route) } => {
-                    ret.routes.insert(*key, updated(old, new_route));
+                Update { old: (key, _), new: (_, new_route) } => {
+                    if let Some(route) = ret.routes.get_mut(key) {
+                        route.data = new_route.data.clone();
+                    }
                 }
             }
         }
@@ -164,16 +178,6 @@ impl World {
 
         (ret, spatial_dirty)
     }
-}
-
-/// Clone a new entry but discard its cache; `update_diff` rebuilds it after insertion.
-fn fresh<D: Clone, C: Default>(value: &Wfc<D, C>) -> Wfc<D, C> {
-    Wfc { data: value.data.clone(), cache: C::default() }
-}
-
-/// Replace an entry's data while preserving the cache maintained by the old world.
-fn updated<D: Clone, C: Clone>(old: &Wfc<D, C>, new: &Wfc<D, C>) -> Wfc<D, C> {
-    Wfc { data: new.data.clone(), cache: old.cache.clone() }
 }
 
 fn add_trip_to_caches(ret: &mut World, trip_key: crate::TripKey, trip: &Trip, graph: &Graph) {

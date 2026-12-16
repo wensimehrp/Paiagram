@@ -27,8 +27,20 @@ macro_rules! make_type {
 
         type [<$struct_name Collection>] = imbl::OrdMap<
             [<$struct_name Key>],
-            WorldFieldContainer<$struct_name, [<$struct_name Cache>]>
+            Memo<$struct_name, [<$struct_name Cache>]>
         >;
+
+        impl MemoMapExt<[<$struct_name Key>], $struct_name, [<$struct_name Cache>]>
+            for [<$struct_name Collection>]
+        {
+            fn insert_new(
+                &mut self,
+                key: [<$struct_name Key>],
+                data: $struct_name,
+            ) -> Option<Memo<$struct_name, [<$struct_name Cache>]>> {
+                self.insert(key, Memo { data, cache: Default::default() })
+            }
+        }
 
         impl std::fmt::Debug for [<$struct_name Key>] {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

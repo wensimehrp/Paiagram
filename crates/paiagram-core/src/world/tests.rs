@@ -8,7 +8,8 @@ use crate::graph::IntervalDirection;
 use crate::time::TimetableTime;
 use crate::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use crate::{
-    Coord, Interval, Node, NodeKey, Source, Station, StationKey, TripKey, Vehicle, VehicleKey,
+    Coord, Interval, MemoMapExt, Node, NodeKey, Source, Station, StationKey, TripKey, Vehicle,
+    VehicleKey,
 };
 
 fn populated_world() -> (World, StationKey, NodeKey, NodeKey, VehicleKey, TripKey) {
@@ -19,7 +20,7 @@ fn populated_world() -> (World, StationKey, NodeKey, NodeKey, VehicleKey, TripKe
     let trip = TripKey::new();
 
     let mut world = World::default();
-    world.stations.insert(station, Wfc::new(Station { name: "station".into(), pos: Coord::ZERO }));
+    world.stations.insert_new(station, Station { name: "station".into(), pos: Coord::ZERO });
     for node in [a, b] {
         world.graph.insert_node(node, Node {
             name: "node".into(),
@@ -27,37 +28,31 @@ fn populated_world() -> (World, StationKey, NodeKey, NodeKey, VehicleKey, TripKe
             pos: Coord::ZERO,
         });
     }
-    world.graph.insert_interval(
-        IntervalKey::new(a, b),
-        Wfc::new(Interval {
-            intermediate_nodes: eco_vec![],
-            length: None,
-            direction: IntervalDirection::Both,
-        }),
-    );
-    world.vehicles.insert(vehicle, Wfc::new(Vehicle { name: "vehicle".into() }));
-    world.trips.insert(
-        trip,
-        Wfc::new(Trip {
-            name: "trip".into(),
-            schedule: TripSchedule::new(eco_vec![
-                TEntry {
-                    node: a,
-                    arr_or_pass: TravelMode::At(TimetableTime(0)),
-                    dep: Some(TravelMode::At(TimetableTime(0))),
-                    id: TEntryId::new(),
-                },
-                TEntry {
-                    node: b,
-                    arr_or_pass: TravelMode::At(TimetableTime(10)),
-                    dep: Some(TravelMode::At(TimetableTime(10))),
-                    id: TEntryId::new(),
-                },
-            ]),
-            service_class: None,
-            vehicles: smallvec![vehicle],
-        }),
-    );
+    world.graph.insert_interval(IntervalKey::new(a, b), Interval {
+        intermediate_nodes: eco_vec![],
+        length: None,
+        direction: IntervalDirection::Both,
+    });
+    world.vehicles.insert_new(vehicle, Vehicle { name: "vehicle".into() });
+    world.trips.insert_new(trip, Trip {
+        name: "trip".into(),
+        schedule: TripSchedule::new(eco_vec![
+            TEntry {
+                node: a,
+                arr_or_pass: TravelMode::At(TimetableTime(0)),
+                dep: Some(TravelMode::At(TimetableTime(0))),
+                id: TEntryId::new(),
+            },
+            TEntry {
+                node: b,
+                arr_or_pass: TravelMode::At(TimetableTime(10)),
+                dep: Some(TravelMode::At(TimetableTime(10))),
+                id: TEntryId::new(),
+            },
+        ]),
+        service_class: None,
+        vehicles: smallvec![vehicle],
+    });
 
     (world, station, a, b, vehicle, trip)
 }
@@ -141,10 +136,10 @@ fn moving_a_node_updates_station_caches() {
     let mut changed = world.clone();
     changed
         .stations
-        .insert(new_station, Wfc::new(Station { name: "new station".into(), pos: Coord::ZERO }));
+        .insert_new(new_station, Station { name: "new station".into(), pos: Coord::ZERO });
     let mut node = changed.graph.nodes.get(&b).unwrap().clone();
     node.data.parent = new_station;
-    changed.graph.nodes.insert(b, node);
+    changed.graph.nodes.insert_new(b, node.data);
 
     let (updated, _) = world.update_diff(changed);
     assert_eq!(updated.stations.get(&station).unwrap().cache.nodes.as_slice(), &[a]);
@@ -158,10 +153,10 @@ fn updating_a_trips_vehicles_moves_its_cache_entry() {
 
     let new_vehicle = VehicleKey::new();
     let mut changed = world.clone();
-    changed.vehicles.insert(new_vehicle, Wfc::new(Vehicle { name: "new vehicle".into() }));
+    changed.vehicles.insert_new(new_vehicle, Vehicle { name: "new vehicle".into() });
     let mut changed_trip = changed.trips.get(&trip).unwrap().clone();
     changed_trip.data.vehicles = smallvec![new_vehicle];
-    changed.trips.insert(trip, changed_trip);
+    changed.trips.insert_new(trip, changed_trip.data);
 
     let (updated, _) = world.update_diff(changed);
     assert!(updated.vehicles.get(&old_vehicle).unwrap().cache.trips.is_empty());

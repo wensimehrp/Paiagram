@@ -26,7 +26,7 @@ impl super::Tile for StationTile {
     }
 }
 
-fn station_ui(stn: &Wfc<Station, StationCache>, _app: &App, ui: &mut Ui) {
+fn station_ui(stn: &Memo<Station, StationCache>, _app: &App, ui: &mut Ui) {
     puffin::profile_function!();
     ui.heading(stn.name.as_str());
     let mut all_trips: Vec<TripKey> = Vec::new();

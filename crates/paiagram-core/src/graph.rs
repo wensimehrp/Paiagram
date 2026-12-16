@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 mod layout;
 
 use crate::{
-    Coord, CoordType, Distance, Interval, IntervalCache, IntervalCollection, IntervalKey, Node,
-    NodeCollection, NodeKey, Wfc,
+    Coord, CoordType, Distance, Interval, IntervalCache, IntervalCollection, IntervalKey, Memo,
+    MemoMapExt, Node, NodeCollection, NodeKey,
 };
 
 impl NodeKey {
@@ -103,7 +103,7 @@ impl Graph {
     pub fn neighbor_intervals<'a>(
         &'a self,
         node_key: NodeKey,
-    ) -> impl Iterator<Item = (IntervalKey, &'a Wfc<Interval, IntervalCache>)> + 'a {
+    ) -> impl Iterator<Item = (IntervalKey, &'a Memo<Interval, IntervalCache>)> + 'a {
         let min_key = (node_key, NodeKey::MIN);
         let max_key = (node_key, NodeKey::MAX);
         self.adjacency.range(min_key..=max_key).copied().filter_map(|(source, target)| {
@@ -115,7 +115,7 @@ impl Graph {
     pub fn outgoing_intervals<'a>(
         &'a self,
         node_key: NodeKey,
-    ) -> impl Iterator<Item = (IntervalKey, &'a Wfc<Interval, IntervalCache>)> + 'a {
+    ) -> impl Iterator<Item = (IntervalKey, &'a Memo<Interval, IntervalCache>)> + 'a {
         self.neighbor_intervals(node_key).filter(move |(interval_key, wfc)| {
             traversable(wfc.direction, node_key < interval_key.hi)
         })
@@ -151,7 +151,7 @@ impl Graph {
     }
 
     pub fn insert_node(&mut self, node_key: NodeKey, node: Node) {
-        self.nodes.insert(node_key, Wfc::new(node));
+        self.nodes.insert_new(node_key, node);
     }
 
     /// Moves a node, returning its previous position.
@@ -166,14 +166,10 @@ impl Graph {
         Some(std::mem::replace(&mut node.pos, new_coordinate))
     }
 
-    pub fn insert_interval(
-        &mut self,
-        key: IntervalKey,
-        new_interval: Wfc<Interval, IntervalCache>,
-    ) {
+    pub fn insert_interval(&mut self, key: IntervalKey, new_interval: Interval) {
         self.adjacency.insert((key.hi, key.lo));
         self.adjacency.insert((key.lo, key.hi));
-        self.intervals.insert(key, new_interval);
+        self.intervals.insert_new(key, new_interval);
     }
 
     pub fn connect_nodes(&mut self, (from, to): (NodeKey, NodeKey)) {
@@ -184,20 +180,17 @@ impl Graph {
         if self.intervals.contains_key(&key) {
             return;
         }
-        self.insert_interval(
-            key,
-            Wfc::new(Interval {
-                intermediate_nodes: EcoVec::new(),
-                length: None,
-                direction: IntervalDirection::Both,
-            }),
-        );
+        self.insert_interval(key, Interval {
+            intermediate_nodes: EcoVec::new(),
+            length: None,
+            direction: IntervalDirection::Both,
+        });
     }
 
     pub(crate) fn remove_interval(
         &mut self,
         key: &IntervalKey,
-    ) -> Option<Wfc<Interval, IntervalCache>> {
+    ) -> Option<Memo<Interval, IntervalCache>> {
         self.adjacency.remove(&(key.hi, key.lo));
         self.adjacency.remove(&(key.lo, key.hi));
         self.intervals.remove(key)
@@ -215,7 +208,7 @@ impl Graph {
 
     /// Update all intervals' cached endpoint coordinates.
     pub(crate) fn populate_interval_neighbors(&mut self) {
-        for (node_key, node) in &self.nodes {
+        for (node_key, node) in self.nodes.iter() {
             let min_key = (*node_key, NodeKey::MIN);
             let max_key = (*node_key, NodeKey::MAX);
             for interval_key in self

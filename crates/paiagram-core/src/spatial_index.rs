@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap;
 
 use crate::graph::Graph;
 use crate::time::TimetableTime;
-use crate::{Coord, Interval, IntervalCache, IntervalKey, NodeKey, TripKey, Wfc, World, XyPos};
+use crate::{Coord, Interval, IntervalCache, IntervalKey, Memo, NodeKey, TripKey, World, XyPos};
 
 /// Spatial caches used for fast geographic lookups.
 ///
@@ -75,7 +75,7 @@ impl RTreeObject for IntervalRTreeObject {
 fn build_progress(
     graph: &Graph,
     key: IntervalKey,
-    interval: Option<&Wfc<Interval, IntervalCache>>,
+    interval: Option<&Memo<Interval, IntervalCache>>,
 ) -> EcoVec<(XyPos, f32)> {
     // stupid path here...
     if let Some(interval) = interval.or(graph.intervals.get(&key)) {

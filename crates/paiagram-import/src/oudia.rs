@@ -7,8 +7,8 @@ use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
 use paiagram_core::time::TimetableTime;
 use paiagram_core::trip::{TEntry, TEntryId, TravelMode, TripSchedule};
 use paiagram_core::{
-    Coord, Interval, IntervalDirection, IntervalKey, Node, NodeKey, Route, RouteKey, ServiceClass,
-    ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, Wfc, World,
+    Coord, Interval, IntervalDirection, IntervalKey, MemoMapExt, Node, NodeKey, Route, RouteKey,
+    ServiceClass, ServiceClassKey, Station, StationKey, StrokeStyle, Trip, TripKey, World,
 };
 use paiagram_oudia::{
     ServiceMode, StationTimetableMode, Time as OudTime, parse_shift_jis, parse_utf8,
@@ -44,21 +44,18 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
     let stations = &route.stations;
 
     // insert route
-    world.routes.insert(
-        RouteKey::new(),
-        Wfc::new(Route {
-            name: route.name.clone(),
-            intervals: RouteIntervals::new(
-                stations
-                    .iter()
-                    .map(|stn| {
-                        let key = station_lookup.get(stn.name.as_str()).unwrap().1;
-                        RouteInterval::new(StationRecord::All(key))
-                    })
-                    .collect(),
-            ),
-        }),
-    );
+    world.routes.insert_new(RouteKey::new(), Route {
+        name: route.name.clone(),
+        intervals: RouteIntervals::new(
+            stations
+                .iter()
+                .map(|stn| {
+                    let key = station_lookup.get(stn.name.as_str()).unwrap().1;
+                    RouteInterval::new(StationRecord::All(key))
+                })
+                .collect(),
+        ),
+    });
 
     // insert trips
     for (trip, schedule) in diagram.trip_views(stations) {
@@ -89,17 +86,14 @@ pub(crate) fn parse_oudia(stream: OudFileType) -> Result<World, Box<dyn std::err
                 TEntry { node: key, arr_or_pass, dep, id: TEntryId::new() }
             })
             .collect();
-        world.trips.insert(
-            TripKey::new(),
-            Wfc::new(Trip {
-                name: trip.call_sign.as_ref().cloned().unwrap_or_default(),
-                schedule: TripSchedule::new(schedule),
-                service_class: trip
-                    .service_class_idx
-                    .and_then(|idx| service_class_lookup.get(idx).copied()),
-                vehicles: SmallVec::new(),
-            }),
-        );
+        world.trips.insert_new(TripKey::new(), Trip {
+            name: trip.call_sign.as_ref().cloned().unwrap_or_default(),
+            schedule: TripSchedule::new(schedule),
+            service_class: trip
+                .service_class_idx
+                .and_then(|idx| service_class_lookup.get(idx).copied()),
+            vehicles: SmallVec::new(),
+        });
     }
     Ok(world)
 }
@@ -114,13 +108,10 @@ fn make_service_class_lookup(
         .map(|cls| {
             let key = ServiceClassKey::new();
             let c = cls.diagram_line_color.0;
-            world.service_classes.insert(
-                key,
-                Wfc::new(ServiceClass {
-                    name: cls.name.clone(),
-                    style: StrokeStyle { color: Color32::from_rgb(c[0], c[1], c[2]), width: 1 },
-                }),
-            );
+            world.service_classes.insert_new(key, ServiceClass {
+                name: cls.name.clone(),
+                style: StrokeStyle { color: Color32::from_rgb(c[0], c[1], c[2]), width: 1 },
+            });
             key
         })
         .collect()
@@ -143,14 +134,11 @@ fn connect_intervals(
             {
                 return;
             }
-            world.graph.insert_interval(
-                IntervalKey::new(*prev_node, *next_node),
-                Wfc::new(Interval {
-                    intermediate_nodes: EcoVec::new(),
-                    length: NonZeroU32::new(1000),
-                    direction: IntervalDirection::Both,
-                }),
-            )
+            world.graph.insert_interval(IntervalKey::new(*prev_node, *next_node), Interval {
+                intermediate_nodes: EcoVec::new(),
+                length: NonZeroU32::new(1000),
+                direction: IntervalDirection::Both,
+            })
         });
 }
 
@@ -170,7 +158,7 @@ fn make_station_lookup<'oudia>(
             });
             world
                 .stations
-                .insert(stn_key, Wfc::new(Station { name: stn.name.clone(), pos: Coord::ZERO }));
+                .insert_new(stn_key, Station { name: stn.name.clone(), pos: Coord::ZERO });
             (node_key, stn_key)
         });
     }

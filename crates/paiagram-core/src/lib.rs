@@ -44,45 +44,35 @@ pub enum ImportMode {
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
-pub struct WorldFieldContainer<D, C> {
+pub struct Memo<D, C> {
     #[serde(flatten)]
     data: D,
     #[serde(skip)]
     pub cache: C,
 }
 
-impl<D: PartialEq, C> PartialEq for WorldFieldContainer<D, C> {
+pub trait MemoMapExt<K, D, C> {
+    fn insert_new(&mut self, key: K, data: D) -> Option<Memo<D, C>>;
+}
+
+impl<D: PartialEq, C> PartialEq for Memo<D, C> {
     fn eq(&self, other: &Self) -> bool {
         self.data.eq(&other.data)
     }
 }
 
-impl<D, C> Deref for WorldFieldContainer<D, C> {
+impl<D, C> Deref for Memo<D, C> {
     type Target = D;
     fn deref(&self) -> &Self::Target {
         &self.data
     }
 }
 
-impl<D, C> DerefMut for WorldFieldContainer<D, C> {
+impl<D, C> DerefMut for Memo<D, C> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.data
     }
 }
-
-impl<D, C> WorldFieldContainer<D, C> {
-    pub fn new(data: D) -> Self
-    where
-        C: Default,
-    {
-        Self { data, cache: C::default() }
-    }
-    // fn new_with_cache(data: D, cache: C) -> Self {
-    //     Self { data, cache }
-    // }
-}
-
-pub type Wfc<D, C> = WorldFieldContainer<D, C>;
 
 make_type! {
     Trip,
@@ -290,7 +280,7 @@ pub struct Source {
     spatial_rx: mpsc::Receiver<(u64, SpatialCache)>,
 }
 
-impl std::ops::Deref for Source {
+impl Deref for Source {
     type Target = World;
     fn deref(&self) -> &Self::Target {
         &self.world

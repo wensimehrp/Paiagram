@@ -1,7 +1,7 @@
 use paiagram_core::route::TimetableCell;
 use paiagram_core::time::TimetableTime;
 use paiagram_core::trip::EstimateEntry;
-use paiagram_core::{Color32, RouteCache, RouteKey, ServiceClassKey, TripKey, Wfc, World};
+use paiagram_core::{Color32, Memo, RouteCache, RouteKey, ServiceClassKey, TripKey, World};
 use paiagram_oudia::*;
 
 pub struct ExportOuDia {
@@ -35,7 +35,7 @@ impl paiagram_rw::ExportObject for ExportOuDia {
 fn make_root(
     is_oudia_second: bool,
     world: &World,
-    route: &Wfc<paiagram_core::Route, RouteCache>,
+    route: &Memo<paiagram_core::Route, RouteCache>,
 ) -> Root {
     let timetable = route.intervals.populate_route_timetable(world);
     let mut stations: Vec<Station> = route

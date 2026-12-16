@@ -2,7 +2,7 @@ use egui::*;
 use itertools::Itertools;
 use paiagram_core::trip::TripSchedule;
 use paiagram_core::{
-    Coord, IntervalKey, Node, NodeKey, RouteKey, Station, StationKey, Wfc, World, XyPos,
+    Coord, IntervalKey, MemoMapExt, Node, NodeKey, RouteKey, Station, StationKey, World, XyPos,
 };
 use paiagram_selection::{SelectedItems, TripSelection};
 use walkers::Projector;
@@ -54,7 +54,7 @@ pub fn display_selected_content(
             if let Some(new_route) = highlight_node_selection(ui, selected_nodes, coord_to_pos, app)
             {
                 let _ = app.mutate(|mut world| {
-                    world.routes.insert(RouteKey::new(), Wfc::new(new_route));
+                    world.routes.insert_new(RouteKey::new(), new_route);
                     Ok(world)
                 });
                 app.selected_items = SelectedItems::None;
@@ -139,10 +139,10 @@ pub fn display_selected_content(
                 app.selected_items = SelectedItems::None;
                 let _ = app.mutate(|mut world| {
                     let stn_key = StationKey::new();
-                    world.stations.insert(
-                        stn_key,
-                        Wfc::new(Station { name: new_name.clone().into(), pos: new_coord }),
-                    );
+                    world.stations.insert_new(stn_key, Station {
+                        name: new_name.clone().into(),
+                        pos: new_coord,
+                    });
                     world.graph.insert_node(NodeKey::new(), Node {
                         name: new_name.into(),
                         parent: stn_key,
