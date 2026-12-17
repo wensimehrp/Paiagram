@@ -9,7 +9,6 @@ use i18n_embed::fluent::FluentLanguageLoader;
 use i18n_embed::unic_langid::LanguageIdentifier;
 use i18n_embed::{I18nAssets, I18nEmbedError, LanguageLoader};
 pub use i18n_embed_fl::fl;
-use rust_embed::RustEmbed;
 
 /// The Fluent translation domain used by Paiagram.
 pub const DOMAIN: &str = "paiagram";
@@ -102,6 +101,16 @@ macro_rules! make_lang {
                 write!(f, "{}", self.lang_code())
             }
         }
+
+        /// The Fluent locale files embedded at compile time.
+        const EMBEDDED_LOCALES: &[(&str, &[u8])] = &[
+            $(
+                (
+                    concat!($lang_code, "/paiagram.ftl"),
+                    include_bytes!(concat!("../locales/", $lang_code, "/paiagram.ftl")),
+                ),
+            )*
+        ];
     }};
 }
 
@@ -112,26 +121,20 @@ make_lang! {
     "ja-JP", "日本語";
 }
 
-#[derive(RustEmbed)]
-#[folder = "locales"]
-struct Locales;
-
-/// Exposes only the languages declared in [`AppLanguage`] from the embedded
-/// `locales/{language}/{domain}.ftl` files.
+/// Exposes the embedded `locales/{language}/{domain}.ftl` files.
 struct LocaleAssets;
 
 impl I18nAssets for LocaleAssets {
     fn get_files(&self, file_path: &str) -> Vec<Cow<'_, [u8]>> {
-        Locales::get(file_path).map(|file| file.data).into_iter().collect()
+        EMBEDDED_LOCALES
+            .iter()
+            .find_map(|(path, data)| (*path == file_path).then_some(Cow::Borrowed(*data)))
+            .into_iter()
+            .collect()
     }
 
     fn filenames_iter(&self) -> Box<dyn Iterator<Item = String> + '_> {
-        Box::new(
-            AppLanguage::AVAILABLE
-                .iter()
-                .map(|language| format!("{}/{DOMAIN}.ftl", language.lang_code()))
-                .filter(|path| Locales::get(path).is_some()),
-        )
+        Box::new(EMBEDDED_LOCALES.iter().map(|(path, _)| (*path).to_owned()))
     }
 }
 
