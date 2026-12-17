@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use egui::{ScrollArea, *};
+use egui::*;
 use log::info;
 use paiagram_core::time::TDuration;
 use paiagram_i18n::AppLanguage;
@@ -21,7 +21,7 @@ pub(crate) struct Preferences {
 }
 
 impl Preferences {
-    pub fn new(ctx: &egui::Context) -> Self {
+    pub fn new(ctx: &Context) -> Self {
         paiagram_i18n::init().expect("failed to load translations");
         info!("Loaded translations");
         let font_name = Arc::new(Mutex::new(String::new()));
@@ -31,6 +31,8 @@ impl Preferences {
             language: AppLanguage::default(),
             font_name: font_name.clone(),
         };
+        #[cfg(target_arch = "wasm32")]
+        set_browser_window_bg_color(ctx.theme().default_visuals().window_fill());
         load_default_font(ctx.clone(), font_name.clone());
         ret
     }
@@ -46,14 +48,14 @@ impl Default for Settings {
     }
 }
 
-impl egui::Widget for &mut Preferences {
-    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
-        egui::Grid::new("preferences grid")
+impl Widget for &mut Preferences {
+    fn ui(self, ui: &mut Ui) -> Response {
+        Grid::new("preferences grid")
             .min_row_height(24.0)
             .num_columns(2)
             .show(ui, |ui| {
                 ui.label("Language");
-                egui::ComboBox::from_id_salt("language selection")
+                ComboBox::from_id_salt("language selection")
                     .selected_text(self.language.native_name())
                     .truncate()
                     .show_ui(ui, |ui| {
@@ -86,9 +88,15 @@ impl egui::Widget for &mut Preferences {
                     .truncate()
                     .show_ui(ui, |ui| {
                         let tp = &mut self.theme_preference;
-                        ui.selectable_value(tp, ThemePreference::Dark, "Always dark");
-                        ui.selectable_value(tp, ThemePreference::Light, "Always light");
-                        ui.selectable_value(tp, ThemePreference::System, "System theme");
+                        use ThemePreference::*;
+                        if ui.selectable_value(tp, Dark, "Always dark").changed()
+                            || ui.selectable_value(tp, Light, "Always light").changed()
+                            || ui.selectable_value(tp, System, "System theme").changed()
+                        {
+                            ui.set_theme(self.theme_preference);
+                            #[cfg(target_arch = "wasm32")]
+                            set_browser_window_bg_color(ui.theme().default_visuals().window_fill());
+                        }
                     });
                 ui.end_row();
                 ui.label("Developer Mode");
@@ -102,12 +110,12 @@ impl egui::Widget for &mut Preferences {
                     ui.end_row();
                 }
                 ui.label("Font");
-                egui::ComboBox::from_id_salt("font selection")
+                ComboBox::from_id_salt("font selection")
                     .selected_text(
                         self.font_name.try_lock().map_or_else(|| "".to_string(), |s| s.clone()),
                     )
                     .height(300.0)
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show_ui(ui, |ui| {
                         let query_id = ui.scope_id().with("query text");
                         let candidate_id = ui.scope_id().with("query candidates");
@@ -153,9 +161,29 @@ impl egui::Widget for &mut Preferences {
     }
 }
 
-impl egui::Widget for &mut Settings {
-    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
-        egui::Grid::new("settings grid")
+/// Set the background colour to match the current theme
+/// This is totally optional... I'm only doing so because this affects
+/// one of my browser extensions: https://github.com/atbc-org/
+#[cfg(target_arch = "wasm32")]
+fn set_browser_window_bg_color(fill: Color32) -> Option<()> {
+    let [r, g, b, a] = fill.to_array();
+    #[cfg(target_arch = "wasm32")]
+    web_sys::window()?
+        .window()
+        .document()?
+        .query_selector("body")
+        .ok()??
+        .set_attribute(
+            "style",
+            &format!("background-color: #{r:02X}{g:02X}{b:02X}{a:02X} !important;"),
+        )
+        .ok()?;
+    Some(())
+}
+
+impl Widget for &mut Settings {
+    fn ui(self, ui: &mut Ui) -> Response {
+        Grid::new("settings grid")
             .min_row_height(24.0)
             .num_columns(2)
             .show(ui, |ui| {

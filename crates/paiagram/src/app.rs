@@ -152,7 +152,6 @@ impl App {
         for (info, scope_details, stream_scope_times) in self.profile_rx.try_iter() {
             global_profiler.report(info, &scope_details, &stream_scope_times.as_stream_into_ref());
         }
-        ui.set_theme(self.preferences.theme_preference);
         self.source.begin_frame();
         for cmd in self.ui_command_rx.try_iter() {
             match cmd {
