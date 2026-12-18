@@ -6,29 +6,34 @@ use std::sync::Arc;
 use egui::*;
 use log::info;
 use paiagram_core::time::TDuration;
-use paiagram_i18n::AppLanguage;
+use paiagram_i18n::Language;
 use parking_lot::Mutex;
 
 use crate::font::{FONT_DATABASE, load_default_font, load_font_to_egui};
 use crate::widgets::DurationDragValue;
 use crate::widgets::search::search;
 
+pub(crate) mod strings {
+    include!(concat!(env!("OUT_DIR"), "/string_ids.rs"));
+}
+
 pub(crate) struct Preferences {
     pub dev_mode: bool,
     pub theme_preference: ThemePreference,
-    pub language: AppLanguage,
+    pub language: Language,
     pub font_name: Arc<Mutex<String>>,
 }
 
 impl Preferences {
     pub fn new(ctx: &Context) -> Self {
-        paiagram_i18n::init().expect("failed to load translations");
+        let language = Language::default();
+        paiagram_i18n::init(language);
         info!("Loaded translations");
         let font_name = Arc::new(Mutex::new(String::new()));
         let ret = Self {
             theme_preference: ThemePreference::default(),
             dev_mode: cfg!(debug_assertions),
-            language: AppLanguage::default(),
+            language,
             font_name: font_name.clone(),
         };
         #[cfg(target_arch = "wasm32")]
@@ -59,24 +64,18 @@ impl Widget for &mut Preferences {
                     .selected_text(self.language.native_name())
                     .truncate()
                     .show_ui(ui, |ui| {
-                        for lang in AppLanguage::ALL {
+                        for lang in Language::ALL {
                             if ui
                                 .selectable_value(&mut self.language, *lang, lang.native_name())
                                 .changed()
                             {
-                                if let Err(error) = paiagram_i18n::set_language(*lang) {
-                                    log::error!("Failed to set language: {error}");
-                                }
+                                self.language.set_global();
                             }
                         }
                     });
                 ui.end_row();
                 ui.weak("(Language code)");
-                ui.label(if self.language == AppLanguage::Auto {
-                    paiagram_i18n::current_language().to_string()
-                } else {
-                    self.language.lang_code().to_string()
-                });
+                ui.label(Language::curr_lang().lang_code());
                 ui.end_row();
                 ui.label("Dark mode");
                 ComboBox::from_id_salt("Dark mode")

@@ -48,12 +48,13 @@ eframe = {
 }
 egui = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
 egui_extras = { git = "https://github.com/wensimehrp/egui", rev = "b33343b8a9e98eaf0b7a15b000715e5c9f44cf71" }
-# Internationalization
 egui_tiles = "0.19.0"
 either = "1.19.0"
 encoding_rs = "0.8.42"
 env_logger = "0.11.11"
 fdg-sim = "0.9.1"
+fluent = "0.17.0"
+fluent-syntax = "0.12.0"
 fontdb = "0.24.0"
 futures-channel = "0.3.34"
 git-version = "0.3.9"
@@ -62,8 +63,6 @@ gtfs-structures = {
   rev = "065574fc81cdcff95a3dfa7a1514db631dfdd120",
   default-features = false,
 }
-i18n-embed = { version = "0.16.0", features = ["desktop-requester", "fluent-system", "web-sys-requester"] }
-i18n-embed-fl = "0.10.1"
 ib-matcher = { version = "0.4.5", default-features = false, features = ["perf", "pinyin", "romaji", "std", "unicode"] }
 idb = "0.6.5"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
@@ -116,6 +115,7 @@ serde_json = "1.0.154"
 serde_yaml = "0.9.34"
 smallvec = { version = "2.0.0-rc.1", features = ["serde"] }
 spinning_top = "0.3.1"
+sys-locale = "0.3.2"
 talc = "5.1.1"
 thin-vec = { version = "0.2.21", features = ["serde"] }
 thiserror = "2.0.21"

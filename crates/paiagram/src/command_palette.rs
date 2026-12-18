@@ -1,10 +1,10 @@
 use ecow::EcoString;
 use egui::*;
 use paiagram_core::{RouteKey, ServiceClassKey, StationKey, TripKey};
-use paiagram_i18n::tr;
 
 use super::UiTile;
 use crate::App;
+use crate::config::strings as s;
 use crate::tiles::all_tiles::*;
 use crate::widgets::search::build_matcher;
 
@@ -91,9 +91,9 @@ impl CommandPalette {
 
         #[rustfmt::skip]
         let panel_info: [(EcoString, MatchedType); 4] = [
-            (tr!("tile-start").into(),       MatchedType::Tile(|| UiTile::Start(StartTile::default())),),
-            (tr!("tile-config").into(),      MatchedType::Tile(|| UiTile::Config(ConfigTile)),),
-            (tr!("tile-graph").into(),       MatchedType::Tile(|| UiTile::Map(MapTile::default()))),
+            (s::tile_start().into(),       MatchedType::Tile(|| UiTile::Start(StartTile::default())),),
+            (s::tile_config().into(),      MatchedType::Tile(|| UiTile::Config(ConfigTile)),),
+            (s::tile_graph().into(),       MatchedType::Tile(|| UiTile::Map(MapTile::default()))),
             ("Load OuDiaSecond".into(),      MatchedType::LoadOuDiaSecond),
         ];
 

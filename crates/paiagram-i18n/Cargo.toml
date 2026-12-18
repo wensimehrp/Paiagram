@@ -12,9 +12,10 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-i18n-embed.workspace = true
-i18n-embed-fl.workspace = true
+fluent.workspace = true
+fluent-syntax.workspace = true
 paste.workspace = true
+sys-locale.workspace = true
 
 [lints]
 workspace = true

@@ -16,6 +16,7 @@ mod ui_tiles;
 mod widgets;
 
 pub use app::App;
+use config::strings as s;
 use egui::*;
 use egui_tiles::TileId;
 pub use emergency_save::setup_emergency_save;
@@ -23,8 +24,6 @@ use log::info;
 use paiagram_core::ImportMode;
 use paiagram_core::time::TimetableTime;
 use paiagram_export::{ExportGtfs, ExportOuDia};
-pub use paiagram_i18n::AppLanguage;
-use paiagram_i18n::tr;
 use paiagram_import::ImportType;
 use paiagram_rw::ExportObject;
 use rfd::AsyncFileDialog;
@@ -168,15 +167,15 @@ pub fn show_ui(
                         .write_via_interface(app.file_write_tx.clone());
                 }
             });
-            Popup::menu(&ui.button(tr!("menu-about"))).show(|ui| {
-                if ui.button(tr!("menu-documentation")).clicked() {
+            Popup::menu(&ui.button(s::menu_about())).show(|ui| {
+                if ui.button(s::menu_documentation()).clicked() {
                     ui.ctx().open_url(OpenUrl::new_tab(if cfg!(target_arch = "wasm32") {
                         "/docs"
                     } else {
                         "https://paiagram.com/docs"
                     }));
                 }
-                if cfg!(target_arch = "wasm32") && ui.button(tr!("menu-legal")).clicked() {
+                if cfg!(target_arch = "wasm32") && ui.button(s::menu_legal()).clicked() {
                     ui.ctx().open_url(OpenUrl::new_tab("./license.html"));
                 }
             });
@@ -224,7 +223,7 @@ pub fn show_ui(
                 DragValue::new(&mut timer.animation_speed).fixed_decimals(1).suffix("×"),
             );
             Popup::menu(&time_response).show(|ui| {
-                ui.checkbox(&mut timer.sync_to_real_time, tr!("menu-sync-system-clock"));
+                ui.checkbox(&mut timer.sync_to_real_time, s::menu_sync_system_clock());
             });
             if !timer.sync_to_real_time
                 && time_response.dragged()

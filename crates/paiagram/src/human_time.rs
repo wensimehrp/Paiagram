@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Take timestamps and humanize the times.
 
-use paiagram_i18n::tr;
+use crate::config::strings as s;
 
 pub(crate) fn to_human_time_string(time: web_time::SystemTime) -> String {
     let now = web_time::SystemTime::now();
@@ -14,7 +14,7 @@ pub(crate) fn to_human_time_string(time: web_time::SystemTime) -> String {
     let seconds = diff.as_secs();
 
     if !is_future && seconds < 5 {
-        return tr!("time-just-now");
+        return s::time_just_now();
     }
 
     let (unit, count) = if seconds < 60 {
@@ -46,14 +46,14 @@ pub(crate) fn to_human_time_string(time: web_time::SystemTime) -> String {
     };
 
     match (is_future, unit) {
-        (false, "seconds") => tr!("time-ago-seconds", count = count),
-        (false, "minutes") => tr!("time-ago-minutes", count = count),
-        (false, "hours") => tr!("time-ago-hours", count = count),
-        (false, "days") => tr!("time-ago-days", count = count),
-        (true, "seconds") => tr!("time-in-seconds", count = count),
-        (true, "minutes") => tr!("time-in-minutes", count = count),
-        (true, "hours") => tr!("time-in-hours", count = count),
-        (true, "days") => tr!("time-in-days", count = count),
+        (false, "seconds") => s::time_ago_seconds(count),
+        (false, "minutes") => s::time_ago_minutes(count),
+        (false, "hours") => s::time_ago_hours(count),
+        (false, "days") => s::time_ago_days(count),
+        (true, "seconds") => s::time_in_seconds(count),
+        (true, "minutes") => s::time_in_minutes(count),
+        (true, "hours") => s::time_in_hours(count),
+        (true, "days") => s::time_in_days(count),
         _ => unreachable!(),
     }
 }

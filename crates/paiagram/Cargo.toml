@@ -52,6 +52,7 @@ walkers.workspace = true
 web-time.workspace = true
 
 [build-dependencies]
+paiagram-i18n.workspace = true
 wesl.workspace = true
 wgsl_bindgen.workspace = true
 

@@ -3,50 +3,47 @@
 
 use std::borrow::Cow;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
 
-pub use i18n_embed;
-use i18n_embed::fluent::FluentLanguageLoader;
-use i18n_embed::unic_langid::LanguageIdentifier;
-use i18n_embed::{I18nAssets, I18nEmbedError, LanguageLoader};
-pub use i18n_embed_fl::fl;
+use fluent::FluentResource;
+use fluent::concurrent::FluentBundle as ConcurrentFluentBundle;
+pub use fluent::{FluentArgs, FluentValue};
 
-/// The Fluent translation domain used by Paiagram.
-pub const DOMAIN: &str = "paiagram";
+mod build;
+pub use build::generate_string_definitions;
 
-/// The fallback language used when no translation matches the request.
-pub const FALLBACK_LANGUAGE: AppLanguage = AppLanguage::EnCa;
+type Bundle = ConcurrentFluentBundle<FluentResource>;
 
-/// Generate [`AppLanguage`] and its associated methods from the list of
+/// Generate [`Language`] and its associated methods from the list of
 /// available languages.
 macro_rules! make_lang {
     {
+        fallback = $fallback_code:literal;
         $($lang_code:literal, $native_name:literal;)*
     } => { paste::paste! {
         /// A language supported by Paiagram.
+        #[repr(u32)]
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-        pub enum AppLanguage {
+        pub enum Language {
             /// Follow the language requested by the operating system or browser.
             #[default]
-            Auto,
+            Auto = 0,
             $(
+                #[doc = "Variant for "]
                 #[doc = $native_name]
                 [<$lang_code:camel>],
             )*
         }
 
-        impl AppLanguage {
-            /// All selectable languages, including [`AppLanguage::Auto`].
-            pub const ALL: &'static [Self] = &[
-                Self::Auto,
-                $(Self::[<$lang_code:camel>],)*
-            ];
+        impl Language {
+            /// All selectable languages, including [`Language::Auto`].
+            pub const ALL: &'static [Self] = &[Self::Auto, $(Self::[<$lang_code:camel>],)*];
+            /// Languages with embedded translation files, excluding [`Language::Auto`].
+            pub const AVAILABLE: &'static [Self] = &[ $(Self::[<$lang_code:camel>],)* ];
+            /// The fallback language used when a message is missing in another locale.
+            pub const FALLBACK: Self = Self::[<$fallback_code:camel>];
 
-            /// Languages with embedded translation files, excluding [`AppLanguage::Auto`].
-            pub const AVAILABLE: &'static [Self] = &[
-                $(Self::[<$lang_code:camel>],)*
-            ];
-
-            /// The BCP 47 language code, or `"auto"` for [`AppLanguage::Auto`].
+            /// The BCP 47 language code, or `"auto"` for [`Language::Auto`].
             #[must_use]
             pub const fn lang_code(self) -> &'static str {
                 match self {
@@ -72,187 +69,130 @@ macro_rules! make_lang {
                 Self::AVAILABLE.iter().copied().find(|language| language.lang_code() == code)
             }
 
-            /// The language identifier for a concrete language.
-            ///
-            /// Returns `None` for [`AppLanguage::Auto`], which is resolved at runtime.
+            /// Returns the current _displayed_ language, i.e., what's displayed in the UI, and not
+            /// a generic "auto" identifier. This function may return [`Self::Auto`] in theory, but
+            /// such cases are extremely rare, and usually indicates a bug in the program.
             #[must_use]
-            pub fn language_identifier(self) -> Option<LanguageIdentifier> {
-                if self == Self::Auto { None } else { Some(self.concrete_identifier()) }
+            pub fn curr_lang() -> Self {
+                let num = CURR_LANG.load(Ordering::Relaxed);
+                if num == Self::Auto as u32 {
+                    return Self::Auto;
+                }
+                $(
+                    if num == (Self::[<$lang_code:camel>] as u32) {
+                        return Self::[<$lang_code:camel>];
+                    }
+                )*
+                unreachable!();
             }
 
-            /// Resolve this language to a concrete language identifier.
-            ///
-            /// [`AppLanguage::Auto`] is resolved against the languages requested by
-            /// the platform, falling back to [`FALLBACK_LANGUAGE`] if none match.
-            #[must_use]
-            pub fn resolve(self) -> LanguageIdentifier {
-                self.language_identifier().unwrap_or_else(resolve_auto)
+            /// Set this language as the global language.
+            pub fn set_global(&self) {
+                let locale = if *self == Self::Auto {
+                    sys_locale::get_locale()
+                        .map(|locale| locale.replace('_', "-"))
+                        .and_then(|locale| Self::from_lang_code(&locale))
+                        .unwrap_or(Self::FALLBACK)
+                } else {
+                    *self
+                };
+                CURR_LANG.store(locale as u32, Ordering::Relaxed);
             }
 
-            fn concrete_identifier(self) -> LanguageIdentifier {
-                self.lang_code()
+            /// The Fluent source for this language.
+            fn ftl_source(self) -> &'static str {
+                match self {
+                    Self::Auto => unreachable!("Auto has no Fluent source"),
+                    $(
+                        Self::[<$lang_code:camel>] => {
+                            include_str!(concat!("../locales/", $lang_code, "/paiagram.ftl"))
+                        }
+                    )*
+                }
+            }
+
+            /// The lazily initialized Fluent bundle for this language.
+            fn bundle(self) -> &'static Bundle {
+                match self {
+                    Self::Auto => Self::FALLBACK.bundle(),
+                    $(
+                        Self::[<$lang_code:camel>] => {
+                            static BUNDLE: OnceLock<Bundle> = OnceLock::new();
+                            BUNDLE.get_or_init(|| Self::[<$lang_code:camel>].load_bundle())
+                        }
+                    )*
+                }
+            }
+
+            fn load_bundle(self) -> Bundle {
+                let locale = self
+                    .lang_code()
                     .parse()
-                    .expect("built-in language codes are valid language identifiers")
+                    .expect("built-in language codes are valid language identifiers");
+                let mut bundle = ConcurrentFluentBundle::new_concurrent(vec![locale]);
+                let resource = FluentResource::try_new(self.ftl_source().to_string())
+                    .unwrap_or_else(|(_, errors)| {
+                        panic!("failed to parse {} translations: {errors:?}", self.lang_code())
+                    });
+                bundle.add_resource(resource).unwrap_or_else(|errors| {
+                    panic!("failed to load {} translations: {errors:?}", self.lang_code())
+                });
+                bundle
             }
         }
 
-        impl std::fmt::Display for AppLanguage {
+        impl std::fmt::Display for Language {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 write!(f, "{}", self.lang_code())
             }
         }
-
-        /// The Fluent locale files embedded at compile time.
-        const EMBEDDED_LOCALES: &[(&str, &[u8])] = &[
-            $(
-                (
-                    concat!($lang_code, "/paiagram.ftl"),
-                    include_bytes!(concat!("../locales/", $lang_code, "/paiagram.ftl")),
-                ),
-            )*
-        ];
     }};
 }
 
 make_lang! {
+    fallback = "en-CA";
     "en-CA", "English (Canada)";
     "zh-Hans", "简体中文";
     "zh-Hant", "繁體中文";
     "ja-JP", "日本語";
 }
 
-/// Exposes the embedded `locales/{language}/{domain}.ftl` files.
-struct LocaleAssets;
-
-impl I18nAssets for LocaleAssets {
-    fn get_files(&self, file_path: &str) -> Vec<Cow<'_, [u8]>> {
-        EMBEDDED_LOCALES
-            .iter()
-            .find_map(|(path, data)| (*path == file_path).then_some(Cow::Borrowed(*data)))
-            .into_iter()
-            .collect()
-    }
-
-    fn filenames_iter(&self) -> Box<dyn Iterator<Item = String> + '_> {
-        Box::new(EMBEDDED_LOCALES.iter().map(|(path, _)| (*path).to_owned()))
-    }
+pub fn init(lang: Language) {
+    lang.set_global();
 }
 
-static LANGUAGE_LOADER: OnceLock<FluentLanguageLoader> = OnceLock::new();
-
-/// The process-wide Fluent language loader.
+/// Formats a Fluent message using the current global language.
 ///
-/// The fallback language is loaded on first access.
-///
-/// # Panics
-///
-/// Panics if the fallback language file is missing or invalid.
+/// Falls back to [`Language::FALLBACK`] when the message is missing from the current locale, and
+/// to the message ID itself when it is missing everywhere.
 #[must_use]
-pub fn language_loader() -> &'static FluentLanguageLoader {
-    LANGUAGE_LOADER.get_or_init(|| {
-        let fallback = FALLBACK_LANGUAGE.concrete_identifier();
-        let loader = FluentLanguageLoader::new(DOMAIN, fallback);
-        loader.load_fallback_language(&LocaleAssets).expect("failed to load fallback language");
-        loader
-    })
-}
-
-/// Initialize localization by resolving [`AppLanguage::Auto`].
-///
-/// Returns the concrete language that was selected.
-///
-/// # Errors
-///
-/// Returns an error if the translations could not be loaded.
-pub fn init() -> Result<LanguageIdentifier, I18nEmbedError> {
-    set_language(AppLanguage::default())
-}
-
-/// Select the language used for translations.
-///
-/// [`AppLanguage::Auto`] resolves to the platform-requested language at call
-/// time. Returns the concrete language that was selected.
-///
-/// # Errors
-///
-/// Returns an error if the translations could not be loaded.
-pub fn set_language(language: AppLanguage) -> Result<LanguageIdentifier, I18nEmbedError> {
-    let loader = language_loader();
-    let fallback = FALLBACK_LANGUAGE.concrete_identifier();
-    let mut requested = match language.language_identifier() {
-        Some(identifier) => vec![identifier],
-        None => requested_languages(),
+pub fn format(message_id: &'static str, args: Option<&FluentArgs<'_>>) -> Cow<'static, str> {
+    let language = match Language::curr_lang() {
+        Language::Auto => Language::FALLBACK,
+        language => language,
     };
-    if requested.is_empty() {
-        requested.push(fallback.clone());
+    if let Some(formatted) = format_in(language, message_id, args) {
+        return formatted;
     }
-
-    let selected = i18n_embed::select(loader, &LocaleAssets, &requested)?;
-    if let Some(language) = selected.first() {
-        return Ok(language.clone());
+    if language != Language::FALLBACK
+        && let Some(formatted) = format_in(Language::FALLBACK, message_id, args)
+    {
+        return formatted;
     }
-
-    loader.load_fallback_language(&LocaleAssets)?;
-    Ok(fallback)
+    message_id.into()
 }
 
-/// The concrete language currently loaded.
-#[must_use]
-pub fn current_language() -> LanguageIdentifier {
-    language_loader().current_language()
+fn format_in(
+    language: Language,
+    message_id: &str,
+    args: Option<&FluentArgs<'_>>,
+) -> Option<Cow<'static, str>> {
+    let bundle = language.bundle();
+    let message = bundle.get_message(message_id)?;
+    let pattern = message.value()?;
+    let mut errors = Vec::new();
+    let formatted = bundle.format_pattern(&pattern, args, &mut errors);
+    Some(formatted)
 }
 
-/// Translate a Fluent message using the global language loader.
-///
-/// This is a convenience wrapper around [`i18n_embed_fl::fl!`] following its
-/// recommended static-loader pattern.
-///
-/// ```ignore
-/// tr!("settings-language");
-/// tr!("time-ago-minutes", count = count);
-/// ```
-// This implementation is a bit more complicated than the example provided by i18n_embed_fl to make
-// rust-analyzer happy.
-#[macro_export]
-macro_rules! tr {
-    ($message_id:literal) => {{
-        $crate::fl!($crate::language_loader(), $message_id)
-    }};
-    ($message_id:literal, $($name:ident = $value:expr),+ $(,)?) => {{
-        $crate::fl!(
-            $crate::language_loader(),
-            $message_id,
-            $($name = $value),+
-        )
-    }};
-    ($message_id:literal, $args:expr $(,)?) => {{
-        $crate::fl!($crate::language_loader(), $message_id, $args)
-    }};
-}
-
-fn resolve_auto() -> LanguageIdentifier {
-    let fallback = FALLBACK_LANGUAGE.concrete_identifier();
-    let mut requested = requested_languages();
-    if requested.is_empty() {
-        return fallback;
-    }
-    if !requested.contains(&fallback) {
-        requested.push(fallback.clone());
-    }
-
-    let loader = FluentLanguageLoader::new(DOMAIN, fallback.clone());
-    match i18n_embed::select(&loader, &LocaleAssets, &requested) {
-        Ok(selected) if !selected.is_empty() => selected[0].clone(),
-        _ => fallback,
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn requested_languages() -> Vec<LanguageIdentifier> {
-    i18n_embed::WebLanguageRequester::requested_languages()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn requested_languages() -> Vec<LanguageIdentifier> {
-    i18n_embed::DesktopLanguageRequester::requested_languages()
-}
+static CURR_LANG: AtomicU32 = AtomicU32::new(Language::Auto as u32);
