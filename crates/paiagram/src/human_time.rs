@@ -14,7 +14,7 @@ pub(crate) fn to_human_time_string(time: web_time::SystemTime) -> String {
     let seconds = diff.as_secs();
 
     if !is_future && seconds < 5 {
-        return s::time_just_now();
+        return s::time_just_now().to_string();
     }
 
     let (unit, count) = if seconds < 60 {
@@ -56,4 +56,5 @@ pub(crate) fn to_human_time_string(time: web_time::SystemTime) -> String {
         (true, "days") => s::time_in_days(count),
         _ => unreachable!(),
     }
+    .to_string()
 }

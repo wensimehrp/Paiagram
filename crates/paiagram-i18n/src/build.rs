@@ -27,7 +27,9 @@ pub fn generate_string_definitions() -> Result<(), Box<dyn std::error::Error>> {
         }
         buf.push_str("    #[warn(dead_code)]\n");
         if variables.is_empty() {
-            buf.push_str(&format!("    pub(crate) fn {fn_name}() -> String {{\n"));
+            buf.push_str(&format!(
+                "    pub(crate) fn {fn_name}() -> std::borrow::Cow<'static, str> {{\n"
+            ));
             buf.push_str(&format!("        paiagram_i18n::format({id:?}, None)\n"));
         } else {
             buf.push_str(&format!("    pub(crate) fn {fn_name}<'source>("));
@@ -37,7 +39,7 @@ pub fn generate_string_definitions() -> Result<(), Box<dyn std::error::Error>> {
                     "{rust_name}: impl Into<paiagram_i18n::FluentValue<'source>>, "
                 ));
             }
-            buf.push_str(") -> String {\n");
+            buf.push_str(") -> std::borrow::Cow<'static, str> {\n");
             buf.push_str("        let mut args = paiagram_i18n::FluentArgs::new();\n");
             for var_name in &variables {
                 let rust_name = var_name.replace('-', "_");
