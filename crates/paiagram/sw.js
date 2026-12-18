@@ -1,3 +1,7 @@
+// Web service worker configuration. paiagram.com caches some resources when
+// loading the website. See
+// https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers
+// for details on service workers.
 var cacheName = "paiagram-pwa";
 var filesToCache = [
     "./",

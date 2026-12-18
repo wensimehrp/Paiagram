@@ -1,3 +1,4 @@
+# Trunk build configuration. This is required for wasm debug and release builds
 [build]
 filehash = false
 
