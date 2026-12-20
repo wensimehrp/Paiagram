@@ -20,6 +20,7 @@ eframe.workspace = true
 egui.workspace = true
 egui_extras.workspace = true
 egui_tiles.workspace = true
+egui-wgpu.workspace = true
 either.workspace = true
 fontdb.workspace = true
 futures-channel.workspace = true
@@ -58,6 +59,7 @@ wgsl_bindgen.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 mimalloc.workspace = true
+wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 jiff = { workspace = true, features = ["js"] }
@@ -67,6 +69,7 @@ talc.workspace = true
 wasm-bindgen-futures.workspace = true
 wasm-bindgen-rayon.workspace = true
 web-sys.workspace = true
+wgpu = { workspace = true, features = ["webgpu"] }
 
 [lints]
 workspace = true
