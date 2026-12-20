@@ -219,12 +219,12 @@ impl World {
     fn union(self, other: Self) -> Self {
         puffin::profile_function!();
         let Self {
-            trips: trips_current,
-            vehicles: vehicles_current,
-            stations: stations_current,
-            graph: graph_current,
-            service_classes: service_classes_current,
-            routes: routes_current,
+            trips: trips_curr,
+            vehicles: vehicles_curr,
+            stations: stations_curr,
+            graph: graph_curr,
+            service_classes: service_classes_curr,
+            routes: routes_curr,
         } = self;
         let Self {
             trips: trips_incoming,
@@ -240,14 +240,14 @@ impl World {
         let (((trips, vehicles), (stations, graph)), (service_classes, routes)) = join(
             || join(
                 || join(
-                    || trips_current.union(trips_incoming),
-                    || vehicles_current.union(vehicles_incoming)),
+                    || trips_curr.union(trips_incoming),
+                    || vehicles_curr.union(vehicles_incoming)),
                 || join(
-                    || stations_current.union(stations_incoming),
-                    || graph_current.union(graph_incoming))),
+                    || stations_curr.union(stations_incoming),
+                    || graph_curr.union(graph_incoming))),
             || join(
-                || service_classes_current.union(service_classes_incoming),
-                || routes_current.union(routes_incoming),
+                || service_classes_curr.union(service_classes_incoming),
+                || routes_curr.union(routes_incoming),
         ));
         Self { trips, vehicles, stations, graph, service_classes, routes }
     }
