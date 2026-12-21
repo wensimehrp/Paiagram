@@ -23,6 +23,7 @@ use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
 pub use egui::Color32;
 pub use graph::IntervalDirection;
+use interval::TripIntervalCache;
 pub use key_gen::Key;
 use make_type::make_type;
 use nohash_hasher::BuildNoHashHasher;
@@ -177,7 +178,7 @@ make_type! {
         /// The coordinate of the lower keyed node
         lo_coor: Coord,
         /// trips passing this interval
-        trips: EcoVec<TripKey>,
+        trips: EcoVec<TripIntervalCache>,
     }
 }
 

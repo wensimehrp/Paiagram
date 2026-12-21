@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+//! This module contains the procedures required for updating the world's cache.
 use std::cell::Cell;
 use std::collections::BinaryHeap;
 
@@ -50,8 +51,8 @@ impl World {
     fn update_diff(&self, incoming: World) -> (World, bool) {
         let mut queue = UPDATE_QUEUE_BUFFER.take();
         queue.clear();
-        let (ret, queue) = merge_world(self, &incoming, queue);
-        let (ret, queue) = update_cache(ret, queue);
+        let queue = init_update_queue(self, &incoming, queue);
+        let (ret, queue) = update_cache(self.clone(), queue);
         UPDATE_QUEUE_BUFFER.set(queue);
         (ret, false)
     }
@@ -72,7 +73,7 @@ where
     }
 }
 
-fn merge_world(
+fn init_update_queue(
     World { trips, vehicles, stations, graph, service_classes, routes }: &World,
     World {
         trips: trips_incoming,
@@ -83,7 +84,7 @@ fn merge_world(
         routes: routes_incoming,
     }: &World,
     mut queue: BinaryHeap<UpdateItem>,
-) -> (World, BinaryHeap<UpdateItem>) {
+) -> BinaryHeap<UpdateItem> {
     // Slightly functional?
     use DiffItem::{Add, Remove, Update};
     queue.extend(trips.diff(trips_incoming).map(item_key).map(Itm::TripTraversedIntervals));
@@ -106,12 +107,12 @@ fn merge_world(
         Remove(_, _) => todo!(),
     });
 
-    (todo!(), queue)
+    queue
 }
 
-fn update_cache(mut world: World, mut queue: Queue) -> (World, Queue) {
+fn update_cache(mut ret: World, mut queue: Queue) -> (World, Queue) {
     while let Some(it) = queue.pop() {
         queue.push(Itm::SpatialCache);
     }
-    (world, queue)
+    (ret, queue)
 }

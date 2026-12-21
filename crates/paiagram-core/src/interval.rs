@@ -1,9 +1,43 @@
+// SPDX-License-Identifier: MPL-2.0
 use std::iter;
 
 use super::{Interval, IntervalCache, Memo};
-use crate::{Coord, CoordType, Distance};
+use crate::time::TimetableTime;
+use crate::{Coord, CoordType, Distance, TripKey};
+
+/// Interval cache entry. Entries are sorted by departure time.
+#[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Debug)]
+pub struct TripIntervalCache {
+    /// Dep. time at one end of the interval.
+    pub dep: TimetableTime,
+    /// Arr. time at the other end of the interval.
+    pub arr: TimetableTime,
+    /// Departure time at the other end of the interval.
+    pub next_dep: TimetableTime,
+    /// The key of the trip.
+    pub key: TripKey,
+    /// Running max arrival time and the trip's direction.
+    running_max_arr_and_direction: u32,
+}
+
+const _INTERVAL_CACHE_SIZE_GUARD: () = assert!(size_of::<TripIntervalCache>() == 24);
+
+impl TripIntervalCache {
+    fn is_hi_to_lo(&self) -> bool {
+        (self.running_max_arr_and_direction & 1) != 0
+    }
+    fn running_max(&self) -> TimetableTime {
+        TimetableTime((self.running_max_arr_and_direction & !1u32).cast_signed())
+    }
+    fn set_running_max(&mut self, time: TimetableTime) {
+        let mask = !1u32;
+        self.running_max_arr_and_direction &= mask;
+        self.running_max_arr_and_direction |= time.0.cast_unsigned() & mask
+    }
+}
 
 impl Memo<Interval, IntervalCache> {
+    /// Return the coordinates of the interval; includes the starting and ending nodes' coordinates.
     pub fn positions(&self) -> impl DoubleEndedIterator<Item = Coord> {
         iter::once(self.cache.hi_coor)
             .chain(self.intermediate_nodes.iter().copied())
@@ -20,5 +54,24 @@ impl Memo<Interval, IntervalCache> {
         // SAFETY: we have at least two elements in the iterator
         let sum = coord_type.polyline_distance_meters(self.positions()).unwrap();
         Distance(sum.round() as i32)
+    }
+    /// Normalize this interval's passing trips. Sort the trips by departure time and update the
+    /// running max times.
+    pub(crate) fn normalize_passing_trips(&mut self) {
+        let trips = self.cache.trips.make_mut();
+        trips.sort_unstable();
+        let Some(first) = trips.first().map(|it| it.arr) else { return };
+        trips.iter_mut().fold(first, |max, item| {
+            let max = max.max(item.arr);
+            item.set_running_max(max);
+            max
+        });
+    }
+    /// Returns trips running on the interval at a certain time.
+    pub fn trips_at(&self, at: TimetableTime) -> impl Iterator<Item = &TripIntervalCache> {
+        let trips = self.cache.trips.as_ref();
+        let end = trips.partition_point(|entry| entry.dep >= at);
+        let start = trips.partition_point(|entry| entry.running_max() >= at);
+        trips[start..end].iter().filter(move |entry| (entry.arr..entry.dep).contains(&at))
     }
 }
