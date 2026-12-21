@@ -7,6 +7,7 @@ use crate::Time;
 use crate::ast::SerializeToOud;
 use crate::diagram::Diagram;
 use crate::display_settings::DisplaySettings;
+use crate::macros::new_ir;
 
 pub(crate) mod error;
 pub(crate) mod macros;
@@ -82,6 +83,18 @@ impl FileFormat {
     pub fn is_oudiasecond(&self) -> bool {
         self >= &Self::OuDiaSecond1_10
     }
+}
+
+use crate::versions::*;
+
+new_ir! {
+    /// The root of the OuDia file format.
+    NewRoot;
+    @[O102..=S118] file_format:      Ident(FileFormat)      => Pair("FileType"; first_str_parse),
+    @[O102..=S118] route:            Ident(Route)           => Object("Rosen"; Route::try_from),
+    @[O102..=S118] display_settings: Ident(DisplaySettings) => Object("DispProp"; DisplaySettings::try_from),
+    @[O102..=S118] windows:          Ident(Windows)         => Object("WindowPlacement"; Windows::try_from),
+    @[O102..=S118] comment:          Ident(EcoString)       => Pair("FileTypeAppComment"; first_str),
 }
 
 ir! {

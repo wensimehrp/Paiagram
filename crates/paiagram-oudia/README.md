@@ -65,6 +65,11 @@ will be spilled to the heap. Though, their impact on the parsing speed is often 
 A little copy fixes many lifetime related issues, at the cost of a little extra compile time, and
 a teeny tiny bit of runtime.
 
+## Alternatives
+
+This crate is inspired by [akashiyaki01c](https://github.com/akashiyaki01c)'s
+[`oudia-rs`](https://github.com/akashiyaki01c/oudia-rs). Check out their crate!
+
 ## Licensing
 
 The tests are GPL-licensed material scraped from the original OuDiaSecond and OuDia source code. See
