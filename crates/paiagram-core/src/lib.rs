@@ -148,14 +148,18 @@ make_type! {
     data {
         /// The name of the route.
         name: EcoString,
+        /// Intervals the route contains
         intervals: RouteIntervals,
     }
-    cache { }
+    cache {
+        /// Signals the marey tile to update the route.
+        generation: u8,
+    }
 }
 
 make_type! {
     /// An interval is a directed edge, so the ordered pair of
-    /// its endpoints, [`IntervalKey`], uniquely identifies it. Parallel edges are not allowed.
+    /// its endpoints, [`IntervalKey`], uniquely identifiy it. Parallel edges are not allowed.
     Interval,
     key = graph::SortedKey,
     get_name = |world: &World, key: &IntervalKey| {
@@ -333,6 +337,29 @@ impl Source {
         }
     }
 
+    /// Mutates the world and makes a backup
+    // TODO: wrap mutate in a custom function in crate `paiagram`
+    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
+        puffin::profile_function!();
+        let new = f(self.world.clone())?;
+        let (new_with_cache, update_spatial_cache) = World::populate_cache(self, new);
+
+        if update_spatial_cache {
+            self.spawn_spatial_build();
+        }
+
+        if self.redo_len > 0 {
+            let active_len = self.history.len() - self.redo_len;
+            self.history.truncate(active_len);
+            self.redo_len = 0;
+        }
+
+        // Replace the current world with the new world + push the current world into the undo stack
+        self.history.push(std::mem::replace(&mut self.world, new_with_cache));
+        self.revision += 1;
+        Ok(())
+    }
+
     /// Build the spatial cache on the rayon pool.
     fn spawn_spatial_build(&self) {
         let revision = self.revision;
@@ -343,27 +370,6 @@ impl Source {
             let cache = SpatialCache::build(&world);
             let _ = sender.send((revision, cache));
         });
-    }
-
-    /// Mutates the world and makes a backup
-    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
-        puffin::profile_function!();
-        let new_world = f(self.world.clone())?;
-
-        if self.redo_len > 0 {
-            let active_len = self.history.len() - self.redo_len;
-            self.history.truncate(active_len);
-            self.redo_len = 0;
-        }
-
-        let old = self.world.clone();
-        self.history.push(old);
-        let spatial_dirty = self.world.update(|_old_world| new_world);
-        self.revision += 1;
-        if spatial_dirty {
-            self.spawn_spatial_build();
-        }
-        Ok(())
     }
 
     /// Applies an imported world, either on top of the current one or replacing it.

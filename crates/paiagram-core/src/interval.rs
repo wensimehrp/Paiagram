@@ -74,4 +74,35 @@ impl Memo<Interval, IntervalCache> {
         let start = trips.partition_point(|entry| entry.running_max() >= at);
         trips[start..end].iter().filter(move |entry| (entry.arr..entry.dep).contains(&at))
     }
+    /// Returns all trips passing through the interval
+    pub fn trips(&self) -> impl Iterator<Item = TripKey> {
+        self.cache.trips.iter().map(|entry| entry.key)
+    }
+}
+
+impl IntervalCache {
+    /// Slow O(n) remove trip implementation because trips are unfortunately sorted by time.
+    ///
+    /// Note on impl: It's fine to remove the trip once instead of setting up a while loop
+    /// because if a trip occurs multiple times in the interval we must be able to calculate the
+    /// same amount of occurrences with [`crate::TripSchedule::estimates`].
+    pub(crate) fn remove_trip(&mut self, key: TripKey) -> Option<TripIntervalCache> {
+        self.trips.iter().position(|it| it.key == key).map(|idx| self.trips.remove(idx))
+    }
+    pub(crate) fn push_trip(
+        &mut self,
+        dep: TimetableTime,
+        arr: TimetableTime,
+        next_dep: TimetableTime,
+        is_hi_to_lo: bool,
+        key: TripKey,
+    ) {
+        self.trips.push(TripIntervalCache {
+            dep,
+            arr,
+            next_dep,
+            key,
+            running_max_arr_and_direction: is_hi_to_lo as u32,
+        });
+    }
 }
