@@ -1,6 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
-//! This module contains the procedures required for updating the world's cache.
-use std::cell::Cell;
+//! # Caches
+//!
+//! The reason why we need caches because caches speed up certain calculations. For example, in a
+//! complicated network, it would be expensive to know which trips traverse which intervals, which
+//! trips traverse which nodes, and which service classes contain which trips. Usually, obtaining
+//! such information would be Ω(n). Paiagram implements a cache layer parallel to the data layer,
+//! therefore reducing the complexity to O(1).
+//!
+//! From the cache maintainer's perspective, however, the story is much more complicated.
+//!
+//! ## Tracking Dependencies
+//!
+//! Each cache field has certain dependencies. For example, the struct `IntervalCache` has the
+//! fields `hi_coord` and `lo_coord`, which are the nodes connected by the interval's coordinates.
+//! The dependencies for `hi_coord` can be illustrated as follows:
+//!
+//! ``` IntervalCache.hi_coord -> IntervalKey.hi -> Node.coord ```
+//! 
+//! In this case, changing anything on the string would trigger a refresh of `IntervalCache.hi_coord`.
+//!
+//! Caches may depend on caches, so some caches must be constructed before other caches. Paiagram use a
+//! `BinaryHeap` to maintain priority queue. All tasks would be collected into the queue, and the cache
+//! will be reconstructed based on available items. Cache fields that are dependencies of other cache
+//! fields will be constructed first, and vise versa.
+//!
+//! ## Taking the Difference
+//!
+//! `imbl::OrdMap` conveniently provides the `OrdMap::diff` API, which takes two `OrdMap`s and output
+//! their differences.
+
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
