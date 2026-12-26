@@ -285,6 +285,7 @@ impl RouteIntervals {
             })
             .flat_map(|node_key| world.graph.outgoing_intervals(*node_key))
             .flat_map(|(_, wfc)| &wfc.cache.trips)
+            .map(|entry| &entry.key)
             .copied()
             .collect();
         trip_keys.sort_unstable();

@@ -23,6 +23,7 @@ use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
 pub use egui::Color32;
 pub use graph::IntervalDirection;
+use interval::TripIntervalCache;
 pub use key_gen::Key;
 use make_type::make_type;
 use nohash_hasher::BuildNoHashHasher;
@@ -49,6 +50,14 @@ pub struct Memo<D, C> {
     data: D,
     #[serde(skip)]
     pub cache: C,
+}
+
+#[cfg(debug_assertions)]
+impl<D: PartialEq, C: PartialEq> Memo<D, C> {
+    /// Compare both data and cache. Use this for verification
+    pub(crate) fn data_cache_eq(&self, other: &Self) -> bool {
+        self.data.eq(&other.data) && self.cache.eq(&other.cache)
+    }
 }
 
 pub trait MemoMapExt<K, D, C> {
@@ -147,14 +156,18 @@ make_type! {
     data {
         /// The name of the route.
         name: EcoString,
+        /// Intervals the route contains
         intervals: RouteIntervals,
     }
-    cache { }
+    cache {
+        /// Signals the marey tile to update the route.
+        generation: u8,
+    }
 }
 
 make_type! {
     /// An interval is a directed edge, so the ordered pair of
-    /// its endpoints, [`IntervalKey`], uniquely identifies it. Parallel edges are not allowed.
+    /// its endpoints, [`IntervalKey`], uniquely identifiy it. Parallel edges are not allowed.
     Interval,
     key = graph::SortedKey,
     get_name = |world: &World, key: &IntervalKey| {
@@ -177,7 +190,7 @@ make_type! {
         /// The coordinate of the lower keyed node
         lo_coor: Coord,
         /// trips passing this interval
-        trips: EcoVec<TripKey>,
+        trips: EcoVec<TripIntervalCache>,
     }
 }
 
@@ -219,12 +232,12 @@ impl World {
     fn union(self, other: Self) -> Self {
         puffin::profile_function!();
         let Self {
-            trips: trips_current,
-            vehicles: vehicles_current,
-            stations: stations_current,
-            graph: graph_current,
-            service_classes: service_classes_current,
-            routes: routes_current,
+            trips: trips_curr,
+            vehicles: vehicles_curr,
+            stations: stations_curr,
+            graph: graph_curr,
+            service_classes: service_classes_curr,
+            routes: routes_curr,
         } = self;
         let Self {
             trips: trips_incoming,
@@ -240,14 +253,14 @@ impl World {
         let (((trips, vehicles), (stations, graph)), (service_classes, routes)) = join(
             || join(
                 || join(
-                    || trips_current.union(trips_incoming),
-                    || vehicles_current.union(vehicles_incoming)),
+                    || trips_curr.union(trips_incoming),
+                    || vehicles_curr.union(vehicles_incoming)),
                 || join(
-                    || stations_current.union(stations_incoming),
-                    || graph_current.union(graph_incoming))),
+                    || stations_curr.union(stations_incoming),
+                    || graph_curr.union(graph_incoming))),
             || join(
-                || service_classes_current.union(service_classes_incoming),
-                || routes_current.union(routes_incoming),
+                || service_classes_curr.union(service_classes_incoming),
+                || routes_curr.union(routes_incoming),
         ));
         Self { trips, vehicles, stations, graph, service_classes, routes }
     }
@@ -332,6 +345,29 @@ impl Source {
         }
     }
 
+    /// Mutates the world and makes a backup
+    // TODO: wrap mutate in a custom function in crate `paiagram`
+    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
+        puffin::profile_function!();
+        let new = f(self.world.clone())?;
+        let (new_with_cache, update_spatial_cache) = World::populate_cache(self, new);
+
+        if update_spatial_cache {
+            self.spawn_spatial_build();
+        }
+
+        if self.redo_len > 0 {
+            let active_len = self.history.len() - self.redo_len;
+            self.history.truncate(active_len);
+            self.redo_len = 0;
+        }
+
+        // Replace the current world with the new world + push the current world into the undo stack
+        self.history.push(std::mem::replace(&mut self.world, new_with_cache));
+        self.revision += 1;
+        Ok(())
+    }
+
     /// Build the spatial cache on the rayon pool.
     fn spawn_spatial_build(&self) {
         let revision = self.revision;
@@ -342,27 +378,6 @@ impl Source {
             let cache = SpatialCache::build(&world);
             let _ = sender.send((revision, cache));
         });
-    }
-
-    /// Mutates the world and makes a backup
-    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
-        puffin::profile_function!();
-        let new_world = f(self.world.clone())?;
-
-        if self.redo_len > 0 {
-            let active_len = self.history.len() - self.redo_len;
-            self.history.truncate(active_len);
-            self.redo_len = 0;
-        }
-
-        let old = self.world.clone();
-        self.history.push(old);
-        let spatial_dirty = self.world.update(|_old_world| new_world);
-        self.revision += 1;
-        if spatial_dirty {
-            self.spawn_spatial_build();
-        }
-        Ok(())
     }
 
     /// Applies an imported world, either on top of the current one or replacing it.
