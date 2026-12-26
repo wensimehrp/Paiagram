@@ -52,6 +52,14 @@ pub struct Memo<D, C> {
     pub cache: C,
 }
 
+#[cfg(debug_assertions)]
+impl<D: PartialEq, C: PartialEq> Memo<D, C> {
+    /// Compare both data and cache. Use this for verification
+    pub(crate) fn data_cache_eq(&self, other: &Self) -> bool {
+        self.data.eq(&other.data) && self.cache.eq(&other.cache)
+    }
+}
+
 pub trait MemoMapExt<K, D, C> {
     fn insert_new(&mut self, key: K, data: D) -> Option<Memo<D, C>>;
 }
