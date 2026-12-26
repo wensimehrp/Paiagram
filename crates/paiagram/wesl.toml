@@ -1,5 +1,0 @@
-# WESL configuration file. This is required for wgsl-analyzer to work properly
-# with the .wesl files in this crate.
-# https://github.com/webgpu-tools/wesl-spec/blob/main/WeslToml.md
-edition = "2026_pre"
-root = "src/tiles"

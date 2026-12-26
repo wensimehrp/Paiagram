@@ -11,6 +11,20 @@ license.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+# Trunk build configuration. This is required for wasm debug and release builds
+[package.metadata.trunk.build]
+filehash = false
+
+# these headings are required for multithreading
+[package.metadata.trunk.serve]
+headers = { Cross-Origin-Opener-Policy = "same-origin", Cross-Origin-Embedder-Policy = "require-corp" }
+
+# This is required for wgsl-analyzer to work properly with the .wesl files in this crate.
+# https://github.com/webgpu-tools/wesl-spec/blob/main/WeslToml.md
+[package.metadata.wgsl-analyzer]
+edition = "2026_pre"
+root = "src/tiles"
+
 [dependencies]
 anyhow.workspace = true
 bytemuck.workspace = true

@@ -1,7 +1,0 @@
-# Trunk build configuration. This is required for wasm debug and release builds
-[build]
-filehash = false
-
-# these headings are required for multithreading
-[serve]
-headers = { Cross-Origin-Opener-Policy = "same-origin", Cross-Origin-Embedder-Policy = "require-corp" }
