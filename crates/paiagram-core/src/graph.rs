@@ -129,7 +129,7 @@ impl Graph {
         let (Some(from), Some(to)) = (self.nodes.get(&from), self.nodes.get(&to)) else {
             return Distance::ZERO;
         };
-        Distance(self.coord_type.distances_meters(from.pos, to.pos).round() as i32)
+        Distance(self.coord_type.distances_meters(from.coor, to.coor).round() as i32)
     }
 
     /// Finds a shortest path with A*.
@@ -163,7 +163,7 @@ impl Graph {
         new_coordinate: Coord,
     ) -> Option<Coord> {
         let node = self.nodes.get_mut(&node_key)?;
-        Some(std::mem::replace(&mut node.pos, new_coordinate))
+        Some(std::mem::replace(&mut node.coor, new_coordinate))
     }
 
     pub fn insert_interval(&mut self, key: IntervalKey, new_interval: Interval) {
@@ -220,9 +220,9 @@ impl Graph {
                     continue;
                 };
                 if *node_key == interval_key.hi {
-                    interval.cache.hi_coor = node.pos;
+                    interval.cache.hi_coor = node.coor;
                 } else {
-                    interval.cache.lo_coor = node.pos;
+                    interval.cache.lo_coor = node.coor;
                 }
             }
         }

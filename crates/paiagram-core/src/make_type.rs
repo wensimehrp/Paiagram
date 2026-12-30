@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+/// Macro for making a field in [`crate::World`]. See call sites in `lib.rs` for more details.
 macro_rules! make_type {
     {
         $(#[$struct_attr:meta])*
@@ -10,7 +12,7 @@ macro_rules! make_type {
         )* }
         cache { $(
             $(#[$cache_attr:meta])*
-            $cache_name:ident: $cache_type:ty,
+            $cache_name:ident: $cache_type:ty => $cache_refresh_pat:pat,
         )* }
     } => { paste::paste! {
         make_type!(@make_key_impl $struct_name $($key_impl)?);
@@ -18,6 +20,17 @@ macro_rules! make_type {
         $(#[$struct_attr])*
         pub struct $struct_name {
             $( pub $field_name: $field_type, )*
+        }
+
+        impl $struct_name {
+            #[doc(hidden)]
+            #[allow(dead_code, unreachable_patterns)]
+            fn __make_sure_refersh_pat_matches() {
+                match world::UpdateItem::SpatialCache {
+                    $($cache_refresh_pat => (),)*
+                    _ => (),
+                }
+            }
         }
 
         #[derive(Clone, Debug, Default)]

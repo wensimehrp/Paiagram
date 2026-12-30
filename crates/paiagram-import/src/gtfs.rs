@@ -57,7 +57,7 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
                 .filter(|s| s.longitude.is_some() && s.latitude.is_some())
                 .map_or_else(|| stop_lonlat(stop), |s| stop_lonlat(s));
             let key = StationKey::new();
-            world.stations.insert_new(key, Station { name: name.to_eco_string(), pos });
+            world.stations.insert_new(key, Station { name: name.to_eco_string(), coor: pos });
             key
         });
 
@@ -67,7 +67,7 @@ pub(super) fn parse_gtfs(data: &[u8]) -> Result<World, Box<dyn std::error::Error
         world.graph.insert_node(node_key, Node {
             name: name.to_eco_string(),
             parent: station_key,
-            pos,
+            coor: pos,
         });
         node_keys.insert(stop_id.clone(), node_key);
         node_station.insert(stop_id.clone(), station_key);

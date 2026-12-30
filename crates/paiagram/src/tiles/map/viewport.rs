@@ -57,10 +57,7 @@ fn get_nodes_range(coords: impl Iterator<Item = (f64, f64)> + Clone) -> [(f64, f
     coords.iter().take_while(|&&(_, _, d_sq)| d_sq <= max_dist_sq).fold(
         [(median_x, median_y); 2],
         |[(min_x, max_x), (min_y, max_y)], &(cx, cy, _)| {
-            [
-                (min_x.min(cx), max_x.max(cx)),
-                (min_y.min(cy), max_y.max(cy)),
-            ]
+            [(min_x.min(cx), max_x.max(cx)), (min_y.min(cy), max_y.max(cy))]
         },
     )
 }
@@ -86,7 +83,7 @@ pub(super) fn fit_viewport_to_nodes(world: &World, viewport: Vec2) -> MapMemory 
         .nodes()
         .values()
         .map(|node| {
-            let position = XyProjection::to_position(coord_type.project(node.pos));
+            let position = XyProjection::to_position(coord_type.project(node.coor));
             let projected = Projection::project(&projection, position, zoom);
             (projected.x(), projected.y())
         })

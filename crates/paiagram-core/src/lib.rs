@@ -23,6 +23,7 @@ use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
 pub use egui::Color32;
 pub use graph::IntervalDirection;
+pub use interval::TripIntervalCache;
 pub use key_gen::Key;
 use make_type::make_type;
 use nohash_hasher::BuildNoHashHasher;
@@ -34,6 +35,7 @@ use spatial_index::SpatialCache;
 pub use units::*;
 
 use crate::trip::TripSchedule;
+use crate::world::UpdateItem;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ImportMode {
@@ -49,6 +51,14 @@ pub struct Memo<D, C> {
     data: D,
     #[serde(skip)]
     pub cache: C,
+}
+
+#[cfg(debug_assertions)]
+impl<D: PartialEq, C: PartialEq> Memo<D, C> {
+    /// Compare both data and cache. Use this for verification
+    pub(crate) fn data_cache_eq(&self, other: &Self) -> bool {
+        self.data.eq(&other.data) && self.cache.eq(&other.cache)
+    }
 }
 
 pub trait MemoMapExt<K, D, C> {
@@ -74,9 +84,15 @@ impl<D, C> DerefMut for Memo<D, C> {
     }
 }
 
+// The `make_type` macro generates a field in the `World` struct. The macro automatically generates
+// the necessary types, including the field's key, debug impl, serde impl, data, and cache
 make_type! {
+    // The field's name. In this case it's `Trip`, so the macro generates `TripKey`,
+    // `TripCollection`, related counter methods, etc.
     Trip,
+    // What and how to print when debugging a TripKey
     get_name = |world: &World, key| world.trips.get(key).map(|wfc| wfc.name.clone()),
+    // The data section. Only data would be serialized when creating a save.
     data {
         name: EcoString,
         schedule: TripSchedule,
@@ -84,7 +100,10 @@ make_type! {
         /// The vehicles that serve this trip. Most trips have a single vehicle.
         vehicles: SmallVec<VehicleKey, 1>,
     }
-    cache { }
+    // The cache section. Cache is derived from data and other cache fields.
+    cache {
+        // See the next `make_type` block for how to manage cache fields.
+    }
 }
 
 make_type! {
@@ -93,9 +112,15 @@ make_type! {
     data {
         name: EcoString,
     }
+    // Each cache field is defined in the form of
+    // `field_name: FieldType => FieldUpdateVariant`
+    //
+    // Cache is derived from data and other cache fields. Each cache field must
+    // correspond to a `world::UpdateItem` variant, which is defined in `world.rs`.
+    // `world.rs` contains the code for updating cache.
     cache {
         /// The trips served by this vehicle.
-        trips: EcoVec<TripKey>,
+        trips: EcoVec<TripKey> => UpdateItem::TripVehicles(..),
     }
 }
 
@@ -104,10 +129,11 @@ make_type! {
     get_name = |world: &World, key| world.stations.get(key).map(|wfc| wfc.name.clone()),
     data {
         name: EcoString,
-        pos: Coord,
+        coor: Coord,
     }
     cache {
-        nodes: EcoVec<NodeKey>,
+        /// Nodes that belong to this station. Sorted and deduplicated
+        nodes: EcoVec<NodeKey> => UpdateItem::StationNodes(..),
     }
 }
 
@@ -122,7 +148,7 @@ make_type! {
         /// The position of the node
         name: EcoString,
         parent: StationKey,
-        pos: Coord,
+        coor: Coord,
     }
     cache { }
 }
@@ -147,14 +173,18 @@ make_type! {
     data {
         /// The name of the route.
         name: EcoString,
+        /// Intervals the route contains
         intervals: RouteIntervals,
     }
-    cache { }
+    cache {
+        /// Signals the marey tile to update the route.
+        marey_generation: u8 => UpdateItem::MareyGeneration(..),
+    }
 }
 
 make_type! {
     /// An interval is a directed edge, so the ordered pair of
-    /// its endpoints, [`IntervalKey`], uniquely identifies it. Parallel edges are not allowed.
+    /// its endpoints, [`IntervalKey`], uniquely identifiy it. Parallel edges are not allowed.
     Interval,
     key = graph::SortedKey,
     get_name = |world: &World, key: &IntervalKey| {
@@ -173,11 +203,11 @@ make_type! {
     }
     cache {
         /// The coordinate of the higher keyed node
-        hi_coor: Coord,
+        hi_coor: Coord => UpdateItem::IntervalNeighbors(..),
         /// The coordinate of the lower keyed node
-        lo_coor: Coord,
-        /// trips passing this interval
-        trips: EcoVec<TripKey>,
+        lo_coor: Coord => UpdateItem::IntervalNeighbors(..),
+        /// Trips passing this interval
+        trips: EcoVec<TripIntervalCache> => UpdateItem::TripRoute(..),
     }
 }
 
@@ -219,12 +249,12 @@ impl World {
     fn union(self, other: Self) -> Self {
         puffin::profile_function!();
         let Self {
-            trips: trips_current,
-            vehicles: vehicles_current,
-            stations: stations_current,
-            graph: graph_current,
-            service_classes: service_classes_current,
-            routes: routes_current,
+            trips: trips_curr,
+            vehicles: vehicles_curr,
+            stations: stations_curr,
+            graph: graph_curr,
+            service_classes: service_classes_curr,
+            routes: routes_curr,
         } = self;
         let Self {
             trips: trips_incoming,
@@ -240,14 +270,14 @@ impl World {
         let (((trips, vehicles), (stations, graph)), (service_classes, routes)) = join(
             || join(
                 || join(
-                    || trips_current.union(trips_incoming),
-                    || vehicles_current.union(vehicles_incoming)),
+                    || trips_curr.union(trips_incoming),
+                    || vehicles_curr.union(vehicles_incoming)),
                 || join(
-                    || stations_current.union(stations_incoming),
-                    || graph_current.union(graph_incoming))),
+                    || stations_curr.union(stations_incoming),
+                    || graph_curr.union(graph_incoming))),
             || join(
-                || service_classes_current.union(service_classes_incoming),
-                || routes_current.union(routes_incoming),
+                || service_classes_curr.union(service_classes_incoming),
+                || routes_curr.union(routes_incoming),
         ));
         Self { trips, vehicles, stations, graph, service_classes, routes }
     }
@@ -304,7 +334,7 @@ impl Source {
     pub fn revision(&self) -> u64 {
         self.revision
     }
-    /// The source's spatial cache
+    /// The source's spatial cache for intervals and nodes
     pub fn spatial(&self) -> &SpatialCache {
         &self.spatial
     }
@@ -332,6 +362,29 @@ impl Source {
         }
     }
 
+    /// Mutate the world and make a backup
+    // TODO: wrap mutate in a custom function in crate `paiagram`
+    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
+        puffin::profile_function!();
+        let new = f(self.world.clone())?;
+        let (new_with_cache, update_spatial_cache) = World::populate_cache(self, new);
+
+        if update_spatial_cache {
+            self.spawn_spatial_build();
+        }
+
+        if self.redo_len > 0 {
+            let active_len = self.history.len() - self.redo_len;
+            self.history.truncate(active_len);
+            self.redo_len = 0;
+        }
+
+        // Replace the current world with the new world + push the current world into the undo stack
+        self.history.push(std::mem::replace(&mut self.world, new_with_cache));
+        self.revision += 1;
+        Ok(())
+    }
+
     /// Build the spatial cache on the rayon pool.
     fn spawn_spatial_build(&self) {
         let revision = self.revision;
@@ -342,27 +395,6 @@ impl Source {
             let cache = SpatialCache::build(&world);
             let _ = sender.send((revision, cache));
         });
-    }
-
-    /// Mutates the world and makes a backup
-    pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
-        puffin::profile_function!();
-        let new_world = f(self.world.clone())?;
-
-        if self.redo_len > 0 {
-            let active_len = self.history.len() - self.redo_len;
-            self.history.truncate(active_len);
-            self.redo_len = 0;
-        }
-
-        let old = self.world.clone();
-        self.history.push(old);
-        let spatial_dirty = self.world.update(|_old_world| new_world);
-        self.revision += 1;
-        if spatial_dirty {
-            self.spawn_spatial_build();
-        }
-        Ok(())
     }
 
     /// Applies an imported world, either on top of the current one or replacing it.

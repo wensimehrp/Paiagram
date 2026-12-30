@@ -141,12 +141,12 @@ pub fn display_selected_content(
                     let stn_key = StationKey::new();
                     world.stations.insert_new(stn_key, Station {
                         name: new_name.clone().into(),
-                        pos: new_coord,
+                        coor: new_coord,
                     });
                     world.graph.insert_node(NodeKey::new(), Node {
                         name: new_name.into(),
                         parent: stn_key,
-                        pos: new_coord,
+                        coor: new_coord,
                     });
                     Ok(world)
                 });
@@ -181,8 +181,8 @@ fn map_trip_lines(
             } else {
                 v.extend(
                     [
-                        world.graph.nodes().get(&prev).map(|wfc| wfc.pos),
-                        world.graph.nodes().get(&curr).map(|wfc| wfc.pos),
+                        world.graph.nodes().get(&prev).map(|wfc| wfc.coor),
+                        world.graph.nodes().get(&curr).map(|wfc| wfc.coor),
                     ]
                     .iter()
                     .flatten()

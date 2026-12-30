@@ -73,12 +73,12 @@ impl super::Tile for IntervalsTile {
                 ui.end_row();
             });
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                for trip_key in &interval.cache.trips {
-                    let Some(trip) = app.trips.get(trip_key) else {
+                for trip_info in &interval.cache.trips {
+                    let Some(trip) = app.trips.get(&trip_info.key) else {
                         continue;
                     };
                     if ui.button(trip.name.as_str()).clicked() {
-                        app.open_or_focus(TripTile::new(*trip_key), None, None);
+                        app.open_or_focus(TripTile::new(trip_info.key), None, None);
                     }
                 }
             });
