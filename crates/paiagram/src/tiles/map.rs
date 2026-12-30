@@ -77,7 +77,7 @@ impl<'a> walkers::Plugin for MapPlugin<'a> {
         let MapPlugin { app, trip_icon } = *self;
         map_content::render_map_contents(app, trip_icon, ui, response, projector);
         display_selected_content::display_selected_content(app, ui, response, projector);
-        select_content::select_map_contents(app, ui, response, projector);
+        select_content::select_map_contents(app, ui.ctx(), response, projector);
     }
 }
 

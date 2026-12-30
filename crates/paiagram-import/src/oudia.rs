@@ -154,11 +154,11 @@ fn make_station_lookup<'oudia>(
             world.graph.insert_node(node_key, Node {
                 name: stn.name.clone(),
                 parent: stn_key,
-                pos: Coord::ZERO,
+                coor: Coord::ZERO,
             });
             world
                 .stations
-                .insert_new(stn_key, Station { name: stn.name.clone(), pos: Coord::ZERO });
+                .insert_new(stn_key, Station { name: stn.name.clone(), coor: Coord::ZERO });
             (node_key, stn_key)
         });
     }

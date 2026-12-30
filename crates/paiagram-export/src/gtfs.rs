@@ -64,7 +64,7 @@ fn write_stops<W: Write + io::Seek>(writer: &mut ZipWriter<W>, world: &World) ->
 
     // A Paiagram station becomes a GTFS parent station...
     for (key, station) in &world.stations {
-        let (lon, lat) = station.pos.to_wgs84();
+        let (lon, lat) = station.coor.to_wgs84();
         csv.write_record([
             station_id(*key),
             station.name.to_string(),
@@ -77,7 +77,7 @@ fn write_stops<W: Write + io::Seek>(writer: &mut ZipWriter<W>, world: &World) ->
 
     // ...and each of its nodes becomes a platform/stop below it.
     for (key, node) in world.graph.nodes() {
-        let (lon, lat) = node.pos.to_wgs84();
+        let (lon, lat) = node.coor.to_wgs84();
         csv.write_record([
             node_id(*key),
             node.name.to_string(),

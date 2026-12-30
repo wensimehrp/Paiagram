@@ -4,7 +4,7 @@ use paiagram_core::route::{RouteInterval, RouteIntervals, StationRecord};
 use paiagram_core::{Coord, NodeKey, Route, World, XyPos};
 
 use crate::App;
-use crate::tiles::map::select_content::find_node_within_range;
+use crate::tiles::map::select_content::find_node_in_range;
 
 /// Highlight the node selection.
 ///
@@ -21,7 +21,7 @@ pub(super) fn highlight_node_selection(
         let Some(node) = world.graph.nodes().get(node_key) else {
             continue;
         };
-        let pos = coord_to_pos(node.pos);
+        let pos = coord_to_pos(node.coor);
         ui.painter().circle(
             pos,
             5.0,
@@ -33,7 +33,7 @@ pub(super) fn highlight_node_selection(
             ui.scope_id().with(node_key).with("coordinate interaction"),
             Sense::drag(),
         );
-        let coord_string = world.graph.coord_type.display(node.pos);
+        let coord_string = world.graph.coord_type.display(node.coor);
         Popup::from_response(&resp)
             .kind(PopupKind::Menu)
             .layout(Layout::top_down_justified(Align::Min))
@@ -88,16 +88,15 @@ pub(super) fn try_connect_node(
     let node = app.graph.nodes().get(&selected)?;
     let pointer_pos = ui.pointer_hover_pos()?;
     let aabb = Rect::from_pos(pointer_pos).expand(200.0);
-    let found = find_node_within_range(
+    let found = find_node_in_range(
         &app.spatial().nodes,
-        pos_to_xy(aabb.left_top()),
-        pos_to_xy(aabb.right_bottom()),
+        (pos_to_xy(aabb.left_top()), pos_to_xy(aabb.right_bottom())),
         pointer_pos,
         xy_to_pos,
     );
     let mut requires_repaint = false;
     let dt = ui.input(|input| input.stable_dt).at_most(0.1);
-    let new_pos = found.map_or(pointer_pos, |n| xy_to_pos(n.xy));
+    let new_pos = found.map_or(pointer_pos, |n| xy_to_pos(n.pos));
     let smoothed_pos = ui.data_mut(|data| {
         let smoothed: &mut Pos2 = data.get_temp_mut_or(smoothed_node_id, new_pos);
         let t = emath::exponential_smooth_factor(0.9, 0.05, dt);
@@ -111,7 +110,7 @@ pub(super) fn try_connect_node(
         ui.request_repaint();
     }
     ui.painter()
-        .line_segment([coord_to_pos(node.pos), smoothed_pos], Stroke::new(2.0, Color32::RED));
+        .line_segment([coord_to_pos(node.coor), smoothed_pos], Stroke::new(2.0, Color32::RED));
     ui.painter().circle(
         smoothed_pos,
         4.0,

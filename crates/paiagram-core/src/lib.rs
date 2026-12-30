@@ -23,7 +23,7 @@ use arc_swap::ArcSwapOption;
 use ecow::{EcoString, EcoVec};
 pub use egui::Color32;
 pub use graph::IntervalDirection;
-use interval::TripIntervalCache;
+pub use interval::TripIntervalCache;
 pub use key_gen::Key;
 use make_type::make_type;
 use nohash_hasher::BuildNoHashHasher;
@@ -35,6 +35,7 @@ use spatial_index::SpatialCache;
 pub use units::*;
 
 use crate::trip::TripSchedule;
+use crate::world::UpdateItem;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ImportMode {
@@ -83,9 +84,15 @@ impl<D, C> DerefMut for Memo<D, C> {
     }
 }
 
+// The `make_type` macro generates a field in the `World` struct. The macro automatically generates
+// the necessary types, including the field's key, debug impl, serde impl, data, and cache
 make_type! {
+    // The field's name. In this case it's `Trip`, so the macro generates `TripKey`,
+    // `TripCollection`, related counter methods, etc.
     Trip,
+    // What and how to print when debugging a TripKey
     get_name = |world: &World, key| world.trips.get(key).map(|wfc| wfc.name.clone()),
+    // The data section. Only data would be serialized when creating a save.
     data {
         name: EcoString,
         schedule: TripSchedule,
@@ -93,7 +100,10 @@ make_type! {
         /// The vehicles that serve this trip. Most trips have a single vehicle.
         vehicles: SmallVec<VehicleKey, 1>,
     }
-    cache { }
+    // The cache section. Cache is derived from data and other cache fields.
+    cache {
+        // See the next `make_type` block for how to manage cache fields.
+    }
 }
 
 make_type! {
@@ -102,9 +112,15 @@ make_type! {
     data {
         name: EcoString,
     }
+    // Each cache field is defined in the form of
+    // `field_name: FieldType => FieldUpdateVariant`
+    //
+    // Cache is derived from data and other cache fields. Each cache field must
+    // correspond to a `world::UpdateItem` variant, which is defined in `world.rs`.
+    // `world.rs` contains the code for updating cache.
     cache {
         /// The trips served by this vehicle.
-        trips: EcoVec<TripKey>,
+        trips: EcoVec<TripKey> => UpdateItem::TripVehicles(..),
     }
 }
 
@@ -113,10 +129,11 @@ make_type! {
     get_name = |world: &World, key| world.stations.get(key).map(|wfc| wfc.name.clone()),
     data {
         name: EcoString,
-        pos: Coord,
+        coor: Coord,
     }
     cache {
-        nodes: EcoVec<NodeKey>,
+        /// Nodes that belong to this station. Sorted and deduplicated
+        nodes: EcoVec<NodeKey> => UpdateItem::StationNodes(..),
     }
 }
 
@@ -131,7 +148,7 @@ make_type! {
         /// The position of the node
         name: EcoString,
         parent: StationKey,
-        pos: Coord,
+        coor: Coord,
     }
     cache { }
 }
@@ -161,7 +178,7 @@ make_type! {
     }
     cache {
         /// Signals the marey tile to update the route.
-        generation: u8,
+        marey_generation: u8 => UpdateItem::MareyGeneration(..),
     }
 }
 
@@ -186,11 +203,11 @@ make_type! {
     }
     cache {
         /// The coordinate of the higher keyed node
-        hi_coor: Coord,
+        hi_coor: Coord => UpdateItem::IntervalNeighbors(..),
         /// The coordinate of the lower keyed node
-        lo_coor: Coord,
-        /// trips passing this interval
-        trips: EcoVec<TripIntervalCache>,
+        lo_coor: Coord => UpdateItem::IntervalNeighbors(..),
+        /// Trips passing this interval
+        trips: EcoVec<TripIntervalCache> => UpdateItem::TripRoute(..),
     }
 }
 
@@ -317,7 +334,7 @@ impl Source {
     pub fn revision(&self) -> u64 {
         self.revision
     }
-    /// The source's spatial cache
+    /// The source's spatial cache for intervals and nodes
     pub fn spatial(&self) -> &SpatialCache {
         &self.spatial
     }
@@ -345,7 +362,7 @@ impl Source {
         }
     }
 
-    /// Mutates the world and makes a backup
+    /// Mutate the world and make a backup
     // TODO: wrap mutate in a custom function in crate `paiagram`
     pub fn mutate(&mut self, f: impl FnOnce(World) -> Result<World, String>) -> Result<(), String> {
         puffin::profile_function!();

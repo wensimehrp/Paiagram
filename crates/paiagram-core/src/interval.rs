@@ -23,7 +23,8 @@ pub struct TripIntervalCache {
 const _INTERVAL_CACHE_SIZE_GUARD: () = assert!(size_of::<TripIntervalCache>() == 24);
 
 impl TripIntervalCache {
-    fn is_hi_to_lo(&self) -> bool {
+    /// Returns true if the trip runs from the higher keyed node to the lower keyed node.
+    pub fn is_hi_to_lo(&self) -> bool {
         (self.running_max_arr_and_direction & 1) != 0
     }
     fn running_max(&self) -> TimetableTime {
@@ -55,18 +56,6 @@ impl Memo<Interval, IntervalCache> {
         let sum = coord_type.polyline_distance_meters(self.positions()).unwrap();
         Distance(sum.round() as i32)
     }
-    /// Normalize this interval's passing trips. Sort the trips by departure time and update the
-    /// running max times.
-    pub(crate) fn normalize_passing_trips(&mut self) {
-        let trips = self.cache.trips.make_mut();
-        trips.sort_unstable();
-        let Some(first) = trips.first().map(|it| it.arr) else { return };
-        trips.iter_mut().fold(first, |max, item| {
-            let max = max.max(item.arr);
-            item.set_running_max(max);
-            max
-        });
-    }
     /// Returns trips running on the interval at a certain time.
     pub fn trips_at(&self, at: TimetableTime) -> impl Iterator<Item = &TripIntervalCache> {
         let trips = self.cache.trips.as_ref();
@@ -89,6 +78,7 @@ impl IntervalCache {
     pub(crate) fn remove_trip(&mut self, key: TripKey) -> Option<TripIntervalCache> {
         self.trips.iter().position(|it| it.key == key).map(|idx| self.trips.remove(idx))
     }
+    /// Push a new trip to the interval cache
     pub(crate) fn push_trip(
         &mut self,
         dep: TimetableTime,
@@ -103,6 +93,18 @@ impl IntervalCache {
             next_dep,
             key,
             running_max_arr_and_direction: is_hi_to_lo as u32,
+        });
+    }
+    /// Normalize this interval's passing trips. Sort the trips by departure time and update the
+    /// running max times.
+    pub(crate) fn normalize_passing_trips(&mut self) {
+        let trips = self.trips.make_mut();
+        trips.sort_unstable();
+        let Some(first) = trips.first().map(|it| it.arr) else { return };
+        trips.iter_mut().fold(first, |max, item| {
+            let max = max.max(item.arr);
+            item.set_running_max(max);
+            max
         });
     }
 }
