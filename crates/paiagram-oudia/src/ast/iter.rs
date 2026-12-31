@@ -14,12 +14,6 @@ pub trait QueryOud<'a, 'ast: 'a>: Sized {
     fn query_all(self, key: &'a str) -> impl Iterator<Item = &'a Ast<'ast>> + 'a;
 }
 
-impl<'a, 'ast: 'a> QueryOud<'a, 'ast> for &'a ObjectBody<'ast> {
-    fn query_all(self, key: &'a str) -> impl Iterator<Item = &'a Ast<'ast>> + 'a {
-        self.0.iter().filter(move |node| node.key() == key)
-    }
-}
-
 impl<'a, 'ast: 'a> QueryOud<'a, 'ast> for &'a Ast<'ast> {
     fn query_all(self, key: &'a str) -> impl Iterator<Item = &'a Ast<'ast>> + 'a {
         let slice = match self {

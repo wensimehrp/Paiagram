@@ -13,7 +13,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 all-features = true
 
 [features]
-serde = ["dep:serde", "ecow/serde"]
+serde = ["dep:serde", "ecow/serde", "serde/derive"]
 
 [dependencies]
 ecow.workspace = true
